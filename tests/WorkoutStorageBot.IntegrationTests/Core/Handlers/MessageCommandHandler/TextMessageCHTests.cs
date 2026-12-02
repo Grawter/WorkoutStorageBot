@@ -5,21 +5,20 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
+using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
+using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Extensions;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
@@ -35,15 +34,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
         private readonly EntityContext entityContext;
 
+        private readonly LogsRepository logsRepository;
+
+        private readonly UserInformationRepository userInformationRepository;
+
         private readonly Mock<IContextKeeper> contextKeeperMock;
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
+        private readonly CommandHandlerTools commandHandlerTools;
 
-        private readonly Mock<ILogger> loggerMock;
-
-        private readonly CoreTools coreTools;
+        private readonly TextMessageCH textMessageCH;
 
         public TextMessageCHTests()
         {
@@ -52,21 +53,31 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                                    .WithUserInformation()
                                    .Build();
 
+            Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock = new();
+            Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
+
             contextKeeperMock = new();
             botResponseSenderMock = new();
-            customLoggerFactoryMock = new();
-            loggerMock = new();
 
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
+            logsRepository = new LogsRepository(entityContext);
+            userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
 
-            coreTools = new CoreTools()
+            DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
+
+            Update update = new Update();
+
+            commandHandlerTools = new CommandHandlerTools()
             {
-                ConfigurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" } },
-                Db = entityContext,
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
+                HandlerResult = new UpdateHandlerResult()
+                {
+                    CurrentUserContext = userContext,
+                    Update = update,
+                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
+                },
             };
+
+            textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object);
         }
 
         [Theory]
@@ -75,6 +86,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         [InlineData("Other", false)]
         public async Task GetInformationSet_WithDefaultNavigation_TargetShouldReturnExpectedIInformationSet(string data, bool hasActiveCycle)
         {
+            // Поднимаем зависимости локально, чтобы можно было регулировать есть активный цикл или нет
+
             // Arrange
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.Default;
 
@@ -83,31 +96,21 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 builder.WithCycle(isActive: hasActiveCycle);
             }
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            CommandHandlerTools localCommandHandlerTools = GetLocalCommandHandlerTools();
+            UserContext localUserContext = localCommandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            localUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
             {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
+                HandlerResult = localCommandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
             };
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
-
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
-
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
             IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
@@ -122,7 +125,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 ");
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.None));
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                localUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
             }
             else
             {
@@ -131,17 +134,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     informationSet.Message.Should().Be("Выберите интересующий раздел");
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                    localUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
                 }
                 else
                 {
                     informationSet.Message.Should().Be("Начнём");
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.AddCycle, ButtonsSet.None));
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.Start);
+                    localUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.Start);
                 }
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                localUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
                 localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
@@ -165,41 +168,33 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         [InlineData(false, true, QueryFrom.Settings)]
         public async Task GetInformationSet_WithAddCycleNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, bool hasActiveCycle, QueryFrom queryFrom)
         {
+            // Поднимаем зависимости локально, чтобы можно было регулировать есть активный цикл или нет и какой он
+
             // Arrange
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.AddCycle;
 
             if (hasAlreadyExistDomain || hasActiveCycle)
             {
                 if (hasAlreadyExistDomain)
-                    builder.WithCycle("newTestCycle", hasActiveCycle);
+                    builder.WithCycle("newTestCycle", isActive: hasActiveCycle);
                 else
                     builder.WithCycle(isActive: hasActiveCycle);
             }
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            CommandHandlerTools localCommandHandlerTools = GetLocalCommandHandlerTools();
+            UserContext localUserContext = localCommandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            localUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            localUserContext.Navigation.SetQueryFrom(queryFrom);
 
             string data = "newTestCycle";
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = localCommandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Assert
             if (hasAlreadyExistDomain)
@@ -207,7 +202,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 if (queryFrom == QueryFrom.NoMatter)
                 {
                     // Act
-                    Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                     ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                     exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -215,7 +210,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 else
                 {
                     // Act
-                    await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                     IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
@@ -234,10 +229,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
 
                     if (hasActiveCycle)
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.ActiveCycle.Should().NotBeNull();
+                        localUserContext.ActiveCycle.Should().NotBeNull();
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                    localUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+                    localUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
                     localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
@@ -250,7 +245,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 if (queryFrom == QueryFrom.NoMatter)
                 {
                     // Act
-                    Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                     ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                     exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -258,19 +253,19 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 else
                 {
                     if (!hasActiveCycle)
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.ActiveCycle.Should().BeNull();
+                        localUserContext.ActiveCycle.Should().BeNull();
 
-                    entityContext.Cycles.FirstOrDefault(x => x.Name == data && x.UserInformationId == localDTOCurrentUser.Id).Should().BeNull();
+                    entityContext.Cycles.FirstOrDefault(x => x.Name == data && x.UserInformationId == localUserContext.UserInformation.Id).Should().BeNull();
 
                     // Act
-                    await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                     IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     if (queryFrom == QueryFrom.Start)
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.AddDays);
+                        localUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.AddDays);
 
                         informationSet.Message.Should().Be(@$"Цикл {data.AddBoldAndQuotes()} сохранён
 ======================
@@ -281,7 +276,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     }
                     else
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                        localUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
                         informationSet.Message.Should().Be(@$"Цикл {data.AddBoldAndQuotes()} сохранён
 ======================
@@ -291,12 +286,12 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                         informationSet.ButtonsSets.Should().Be((ButtonsSet.AddDays, ButtonsSet.SettingCycles));
                     }
 
-                    entityContext.Cycles.FirstOrDefault(x => x.Name == data && x.UserInformationId == localDTOCurrentUser.Id).Should().NotBeNull();
+                    entityContext.Cycles.FirstOrDefault(x => x.Name == data && x.UserInformationId == localUserContext.UserInformation.Id).Should().NotBeNull();
 
                     if (!hasActiveCycle)
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.ActiveCycle.Should().NotBeNull();
+                        localUserContext.ActiveCycle.Should().NotBeNull();
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+                    localUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
                     localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
@@ -325,32 +320,21 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 builder.WithDay("newTestDay");
             }
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            userContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
 
             string data = "newTestDay";
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Assert
             if (hasAlreadyExistDomain)
@@ -358,7 +342,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 if (queryFrom == QueryFrom.NoMatter)
                 {
                     // Act
-                    Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                     ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                     exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -366,9 +350,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 else
                 {
                     // Act
-                    await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-                    IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                    IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     informationSet.Message.Should().Be(@$"Ошибка при сохранении!
@@ -383,10 +367,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     else if (queryFrom == QueryFrom.Settings)
                         informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.SettingDays));
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                    userContext.Navigation.QueryFrom.Should().Be(queryFrom);
+                    userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
-                    localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+                    commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
                     informationSet.ParseMode.Should().Be(ParseMode.Html);
                     informationSet.AdditionalParameters.Should().BeNull();
@@ -397,7 +381,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 if (queryFrom == QueryFrom.NoMatter)
                 {
                     // Act
-                    Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                     ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                     exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -407,14 +391,14 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     entityContext.Days.FirstOrDefault(x => x.Name == data && x.CycleId == builder.TestCycle.Id).Should().BeNull();
 
                     // Act
-                    await textMessageCH.Process(TestContext.Current.CancellationToken);
+                    await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-                    IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                    IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     if (queryFrom == QueryFrom.Start)
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.AddExercises);
+                        userContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.AddExercises);
 
                         informationSet.Message.Should().Be(@$"День {data.AddBoldAndQuotes()} сохранён в цикле {builder.TestCycle.Name.AddBold()}
 ======================
@@ -436,13 +420,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     }
                     else
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                        userContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
                         informationSet.Message.Should().Be(@$"День {data.AddBoldAndQuotes()} сохранён в цикле {builder.TestCycle.Name.AddBold()}");
                         informationSet.ButtonsSets.Should().Be((ButtonsSet.AddExercises, ButtonsSet.SettingDays));
                     }
 
-                    localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+                    commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
                     entityContext.Days.FirstOrDefault(x => x.Name == data && x.CycleId == builder.TestCycle.Id).Should().NotBeNull();
 
@@ -473,38 +457,27 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             builder.WithCycle();
             builder.WithDay();
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            userContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            userContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
             {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
             };
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
-
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
-
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
 
             // Assert
             if (queryFrom == QueryFrom.NoMatter)
             {
                 // Act
-                Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -512,9 +485,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             else
             {
                 // Act
-                await textMessageCH.Process(TestContext.Current.CancellationToken);
+                await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-                IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
                 informationSet.Should().NotBeNull();
 
                 if (queryFrom == QueryFrom.Start)
@@ -648,10 +621,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     item.Value.Should().Be("Exercise");
                 }
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                userContext.Navigation.QueryFrom.Should().Be(queryFrom);
+                userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
-                localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+                commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
                 informationSet.ParseMode.Should().Be(ParseMode.Html);
             }
@@ -683,47 +656,36 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             else
                 builder.WithExercise();
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+            userContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            userContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
 
             string newExerciseName = "newTestExercise";
 
             if (hasAlreadyExistTempDomain)
             {
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.TryAddTempExercises([new DTOExercise() { Name = newExerciseName, Mode = 0, DayId = builder.TestDay.Id }], out string? errMess);
+                userContext.DataManager.TryAddTempExercises([new DTOExercise() { Name = newExerciseName, Mode = 0, DayId = builder.TestDay.Id }], out string? errMess);
                 errMess.Should().BeNullOrWhiteSpace();
             }
 
             string data = $"{newExerciseName}-0";
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Assert
             if ((hasAlreadyExistDomain || hasAlreadyExistTempDomain) && queryFrom == QueryFrom.NoMatter)
             {
                 // Act
-                Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -731,9 +693,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             else
             {
                 // Act
-                await textMessageCH.Process(TestContext.Current.CancellationToken);
+                await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-                IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
                 informationSet.Should().NotBeNull();
 
                 if (hasAlreadyExistDomain)
@@ -830,10 +792,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     informationSet.AdditionalParameters.Should().BeNull();
                 }
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                userContext.Navigation.QueryFrom.Should().Be(queryFrom);
+                userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
-                localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+                commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
                 informationSet.ParseMode.Should().Be(ParseMode.Html);
             }
@@ -857,38 +819,27 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             builder.WithDay();
             builder.WithExercise(mode: exercisesMods);
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(QueryFrom.NoMatter);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            userContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            userContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+            userContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
+
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
             {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
             };
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(QueryFrom.NoMatter);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
-
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
-
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
-
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -934,10 +885,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.ResetResultsExercise, ButtonsSet.None));
             }
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+            userContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
@@ -956,66 +907,55 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             builder.WithDay();
             builder.WithExercise();
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(QueryFrom.NoMatter);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            userContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            userContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+            userContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
+
+            userContext.DataManager.AddTempResultsExercise([new DTOResultExercise() { ExerciseId = builder.TestExercise .Id, FreeResult = freeResult }]);
+
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
             {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
             };
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(QueryFrom.NoMatter);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.AddTempResultsExercise([new DTOResultExercise() { ExerciseId = builder.TestExercise .Id, FreeResult = freeResult }]);
-
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
-
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Should().BeEmpty();
+            userContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Should().BeEmpty();
 
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Should().HaveCount(1);
+            userContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Should().HaveCount(1);
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.First().ExerciseId.Should().Be(builder.TestExercise.Id);
+            userContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.First().ExerciseId.Should().Be(builder.TestExercise.Id);
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.TempResultsExercise.Should().BeNull();
+            userContext.DataManager.TempResultsExercise.Should().BeNull();
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
             informationSet.Message.Should().Be(@$"<b>{freeResult} / {data}</b>
 ======================
 Введённые данные сохранены
 ======================
 
-Выберите упражнение или посмотрите предыдущие результаты дня {localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}
+Выберите упражнение или посмотрите предыдущие результаты дня {userContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}
 ");
 
             informationSet.ButtonsSets.Should().Be((ButtonsSet.ExercisesListWithLastWorkoutForDay, ButtonsSet.DaysListWithLastWorkout));
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+            userContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
@@ -1042,6 +982,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         [InlineData(true, MessageNavigationTarget.ChangeNameExercise, QueryFrom.Settings)]
         public async Task GetInformationSet_WithChangeNameDomainNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, MessageNavigationTarget messageNavigationTarget, QueryFrom queryFrom)
         {
+            // Поднимаем зависимости локально, чтобы можно было регулировать наполнение билдера
+
             // Arrange
             string data = "NewName";
 
@@ -1083,45 +1025,35 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 builder.TestExercise.Name.Should().NotBe(data);
             }
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            CommandHandlerTools localCommandHandlerTools = GetLocalCommandHandlerTools();
+            UserContext localUserContext = localCommandHandlerTools.HandlerResult.CurrentUserContext;
 
-            Update update = new Update();
+            localUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            localUserContext.Navigation.SetQueryFrom(queryFrom);
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            localUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            localUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+            localUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
+
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
             {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
+                HandlerResult = localCommandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
             };
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
-
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
-
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
-
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
 
             if (!hasAlreadyExistDomain)
             {
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.Should().NotBe(data);
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.Should().NotBe(data);
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.Should().NotBe(data);
+                localUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.Should().NotBe(data);
+                localUserContext.DataManager.CurrentDay.ThrowIfNull().Name.Should().NotBe(data);
+                localUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.Should().NotBe(data);
             }
 
             if (queryFrom == QueryFrom.NoMatter && hasAlreadyExistDomain)
             {
                 // Act
-                Func<Task> func = async () => await textMessageCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1130,7 +1062,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             else
             {
                 // Act
-                await textMessageCH.Process(TestContext.Current.CancellationToken);
+                await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
                 IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
                 informationSet.Should().NotBeNull();
@@ -1196,13 +1128,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                         }
                     }
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                    localUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
                 }
                 else
                 {
                     if (messageNavigationTarget == MessageNavigationTarget.ChangeNameCycle)
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.Should().Be(data);
+                        localUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.Should().Be(data);
 
                         informationSet.Message.Should().Be(@$"Название цикла сохранено!");
 
@@ -1210,7 +1142,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     }
                     else if (messageNavigationTarget == MessageNavigationTarget.ChangeNameDay)
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.Should().Be(data);
+                        localUserContext.DataManager.CurrentDay.ThrowIfNull().Name.Should().Be(data);
 
                         informationSet.Message.Should().Be(@$"Название дня сохранено!
 ======================
@@ -1222,7 +1154,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     }
                     else if (messageNavigationTarget == MessageNavigationTarget.ChangeNameExercise)
                     {
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.Should().Be(data);
+                        localUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.Should().Be(data);
 
                         informationSet.Message.Should().Be(@$"Название упражнения сохранено!
 ======================
@@ -1233,10 +1165,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                         informationSet.ButtonsSets.Should().Be((ButtonsSet.SettingExercise, ButtonsSet.ExercisesList));
                     }
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                    localUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
                 }
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+                localUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
                 localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
@@ -1252,8 +1184,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         [InlineData(true, "02.06.2020")]
         public async Task GetInformationSet_WithFindResultsByDateNavigationTarget_ShouldReturnExpectedIInformationSet(bool isNeedFindByCurrentDay, string data)
         {
+            // Поднимаем зависимости локально, чтобы можно было регулировать есть цикл активный или нет
+
             // Arrange
-            if(isNeedFindByCurrentDay)
+            if (isNeedFindByCurrentDay)
                 builder.WithCycle();
             else
                 builder.WithCycle(isActive: true);
@@ -1274,42 +1208,32 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 entityContext.SaveChanges();
             }
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
 
             MessageNavigationTarget messageNavigationTarget = isNeedFindByCurrentDay 
                 ? MessageNavigationTarget.FindResultsByDateInDay
                 : MessageNavigationTarget.FindResultsByDate;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            CommandHandlerTools localCommandHandlerTools = GetLocalCommandHandlerTools();
+            UserContext localUserContext = localCommandHandlerTools.HandlerResult.CurrentUserContext;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
+            localUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            localUserContext.Navigation.SetQueryFrom(queryFrom);
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            localUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            localUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+            localUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = localCommandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
             IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
@@ -1329,7 +1253,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 else
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.DaysListWithLastWorkout));
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                localUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
             }
             else
             {
@@ -1362,10 +1286,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.DaysListWithLastWorkout, ButtonsSet.Main));
                 }
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                localUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
             }
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+            localUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
             localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
@@ -1396,44 +1320,33 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 entityContext.SaveChanges();
             }
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
 
             MessageNavigationTarget messageNavigationTarget = byEventID
                 ? MessageNavigationTarget.FindLogByEventID
                 : MessageNavigationTarget.FindLogByID;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             string identifierType = byEventID
                              ? "eventId"
                              : "Id";
 
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -1483,10 +1396,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 informationSet.ParseMode.Should().Be(ParseMode.None);
             }
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ButtonsSets.Should().Be((ButtonsSet.AdminLogs, ButtonsSet.Admin));
 
@@ -1507,37 +1420,26 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             string userIdentity = parameters[0];
             string text = parameters[1];
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.SendMessageToUser;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -1578,10 +1480,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 botResponseSenderMock.Verify(x => x.SendSimpleNotification(It.IsAny<long>(), It.IsAny<string>(), TestContext.Current.CancellationToken), Times.Once);
             }
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
@@ -1604,40 +1506,29 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             else
                 this.contextKeeperMock.Setup(x => x.GetAllKeys()).Returns([1, 2]);
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
 
             MessageNavigationTarget messageNavigationTarget = isNeedFromDB 
                 ? MessageNavigationTarget.SendMessagesToAllUsers
                 : MessageNavigationTarget.SendMessagesToActiveUsers;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -1650,10 +1541,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             botResponseSenderMock.Verify(x => x.SendSimpleNotification(It.IsAny<long>(), It.IsAny<string>(), TestContext.Current.CancellationToken), Times.Exactly(2));
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
@@ -1677,45 +1568,34 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             string userIdentity = parameters[0];
             string text = parameters[1];
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.ChangeUserState;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            contextKeeperMock.Setup(x => x.GetContext(builder.TestUserInformation.UserId)).Returns(localCommandHandlerTools.HandlerResult.CurrentUserContext);
+            contextKeeperMock.Setup(x => x.GetContext(builder.TestUserInformation.UserId)).Returns(userContext);
 
-            localUserContext.UserInformation.WhiteList.Should().BeFalse();
-            localUserContext.UserInformation.BlackList.Should().BeFalse();
+            userContext.UserInformation.WhiteList.Should().BeFalse();
+            userContext.UserInformation.BlackList.Should().BeFalse();
 
             builder.TestUserInformation.WhiteList.Should().BeFalse();
             builder.TestUserInformation.BlackList.Should().BeFalse();
 
-            // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            // Act
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
+
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -1730,8 +1610,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 ");
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
 
-                localUserContext.UserInformation.WhiteList.Should().BeFalse();
-                localUserContext.UserInformation.BlackList.Should().BeFalse();
+                userContext.UserInformation.WhiteList.Should().BeFalse();
+                userContext.UserInformation.BlackList.Should().BeFalse();
 
                 builder.TestUserInformation.WhiteList.Should().BeFalse();
                 builder.TestUserInformation.BlackList.Should().BeFalse();
@@ -1746,8 +1626,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
 
-                localUserContext.UserInformation.WhiteList.Should().BeFalse();
-                localUserContext.UserInformation.BlackList.Should().BeFalse();
+                userContext.UserInformation.WhiteList.Should().BeFalse();
+                userContext.UserInformation.BlackList.Should().BeFalse();
 
                 builder.TestUserInformation.WhiteList.Should().BeFalse();
                 builder.TestUserInformation.BlackList.Should().BeFalse();
@@ -1761,8 +1641,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
 Выберите интересующее действие
 ");
-                    localUserContext.UserInformation.WhiteList.Should().BeFalse();
-                    localUserContext.UserInformation.BlackList.Should().BeTrue();
+                    userContext.UserInformation.WhiteList.Should().BeFalse();
+                    userContext.UserInformation.BlackList.Should().BeTrue();
 
                     builder.TestUserInformation.WhiteList.Should().BeFalse();
                     builder.TestUserInformation.BlackList.Should().BeTrue();
@@ -1774,8 +1654,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
 Выберите интересующее действие
 ");
-                    localUserContext.UserInformation.WhiteList.Should().BeTrue();
-                    localUserContext.UserInformation.BlackList.Should().BeFalse();
+                    userContext.UserInformation.WhiteList.Should().BeTrue();
+                    userContext.UserInformation.BlackList.Should().BeFalse();
 
                     builder.TestUserInformation.WhiteList.Should().BeTrue();
                     builder.TestUserInformation.BlackList.Should().BeFalse();
@@ -1784,10 +1664,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.AdminUsers, ButtonsSet.Admin));
             }
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
@@ -1802,40 +1682,29 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         public async Task GetInformationSet_WithDeleteUserNavigationTarget_ShouldReturnExpectedIInformationSet(string data)
         {
             // Arrange
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.DeleteUser;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
-
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
 
             UserInformation? userInformationForDelete = await entityContext.UsersInformation.FirstOrDefaultAsync(TestContext.Current.CancellationToken);
             userInformationForDelete.Should().NotBeNull();
 
-            // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
+
+            // Act
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
+
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -1881,10 +1750,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 userInformationForDelete.Should().BeNull();
             }
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
+            userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
@@ -1904,46 +1773,35 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             builder.WithExercise();
             builder.WithResultExercises();
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = coreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
-                },
-                RepositoriesStore = new RepositoriesStore(entityContext),
-            };
-
             QueryFrom queryFrom = QueryFrom.NoMatter;
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.DeleteResultsExercise;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
+
+            userContext.DataManager.SetCurrentDomain(builder.TestCycle.ToDTOCycle());
+            userContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
+            userContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
 
             int allResultsCount = 3;
 
             int resultCount = await entityContext.ResultsExercises.CountAsync(TestContext.Current.CancellationToken);
             resultCount.Should().Be(allResultsCount);
 
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(data);
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            TextMessageCH textMessageCH = new TextMessageCH(localCommandHandlerTools, requestTextBuilder);
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
 
             // Act
-            await textMessageCH.Process(TestContext.Current.CancellationToken);
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
@@ -1956,7 +1814,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 ");
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.SettingExercise));
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
                 resultCount = await entityContext.ResultsExercises.CountAsync(TestContext.Current.CancellationToken);
                 resultCount.Should().Be(allResultsCount);
@@ -1972,7 +1830,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.SettingExercise));
 
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+                userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
 
                 resultCount = await entityContext.ResultsExercises.CountAsync(TestContext.Current.CancellationToken);
                 resultCount.Should().Be(allResultsCount);
@@ -1989,23 +1847,43 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 informationSet.Message.Should().Be(@$"Записей удалено: {resultExercisesCountToDelete}
 ======================
 
-Выберите интересуюущую настройку для упражения {localUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.AddBoldAndQuotes()}
+Выберите интересуюущую настройку для упражения {userContext.DataManager.CurrentExercise.ThrowIfNull().Name.AddBoldAndQuotes()}
 ");
 
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.SettingExercise, ButtonsSet.ExercisesList));
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                userContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
                 resultCount = await entityContext.ResultsExercises.CountAsync(TestContext.Current.CancellationToken);
                 resultCount.Should().Be(remainingResultExercisesCount);
             }
-                
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(queryFrom);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
+
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.ParseMode.Should().Be(ParseMode.Html);
             informationSet.AdditionalParameters.Should().BeNull();
+        }
+
+        private CommandHandlerTools GetLocalCommandHandlerTools()
+        {
+            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
+            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+
+            Update update = new Update();
+
+            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            {
+                HandlerResult = new UpdateHandlerResult()
+                {
+                    CurrentUserContext = localUserContext,
+                    Update = update,
+                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.Message, true)
+                },
+            };
+
+            return localCommandHandlerTools;
         }
 
         public void Dispose()

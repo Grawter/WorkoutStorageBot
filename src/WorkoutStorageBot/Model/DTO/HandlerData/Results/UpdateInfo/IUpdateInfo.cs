@@ -3,7 +3,7 @@ using Telegram.Bot.Types.Enums;
 
 namespace WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo
 {
-    public interface IUpdateInfo
+    internal interface IUpdateInfo
     {
         UpdateType UpdateType { get; }
 

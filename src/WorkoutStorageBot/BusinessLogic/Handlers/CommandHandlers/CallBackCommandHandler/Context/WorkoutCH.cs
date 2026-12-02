@@ -1,13 +1,15 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using WorkoutStorageBot.BusinessLogic.Consts;
+using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic;
 using WorkoutStorageBot.Core.Extensions;
+using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
@@ -15,46 +17,56 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 {
     internal class WorkoutCH : CallBackCH
     {
-        private static IReadOnlyDictionary<string, Func<WorkoutCH, CancellationToken, Task<IInformationSet>>> commandMap
-           = new Dictionary<string, Func<WorkoutCH, CancellationToken, Task<IInformationSet>>>
+        private static IReadOnlyDictionary<string, Func<WorkoutCH, CallBackCHTools, CancellationToken, Task<IInformationSet>>> commandMap
+           = new Dictionary<string, Func<WorkoutCH, CallBackCHTools, CancellationToken, Task<IInformationSet>>>
            {
-               { "Workout", (x, y) => Task.FromResult(x.WorkoutCommand()) },
-               { "LastResults", (x, y) => x.LastResultsCommand(y) },
-               { "StartFindResultsByDate", (x, y) => Task.FromResult(x.StartFindResultsByDateCommand()) },
-               { "FindResultsByDate", (x, y) => x.FindResultsByDateCommand(y) },
-               { "StartExerciseTimer", (x, y) => Task.FromResult(x.StartExerciseTimerCommand()) },
-               { "StopExerciseTimer", (x, y) => Task.FromResult(x.StopExerciseTimerCommand()) },
-               { "ShowExerciseTimer", (x, y) => Task.FromResult(x.ShowExerciseTimerCommand()) },
-               { "ResetResultsExercise", (x, y) => Task.FromResult(x.ResetResultsExerciseCommand()) },
-               { "SaveResultsExercise", (x, y) => x.SaveResultsExerciseCommand(y) },
+               { "Workout", (x, y, z) => Task.FromResult(x.WorkoutCommand(y)) },
+               { "LastResults", (x, y, z) => x.LastResultsCommand(y, z) },
+               { "StartFindResultsByDate", (x, y, z) => Task.FromResult(x.StartFindResultsByDateCommand(y)) },
+               { "FindResultsByDate", (x, y, z) => x.FindResultsByDateCommand(y, z) },
+               { "StartExerciseTimer", (x, y, z) => Task.FromResult(x.StartExerciseTimerCommand(y)) },
+               { "StopExerciseTimer", (x, y, z) => Task.FromResult(x.StopExerciseTimerCommand(y)) },
+               { "ShowExerciseTimer", (x, y, z) => Task.FromResult(x.ShowExerciseTimerCommand(y)) },
+               { "ResetResultsExercise", (x, y, z) => Task.FromResult(x.ResetResultsExerciseCommand(y)) },
+               { "SaveResultsExercise", (x, y, z) => x.SaveResultsExerciseCommand(y, z) },
            };
 
-        internal WorkoutCH(CommandHandlerTools commandHandlerTools, CallbackQueryParser callbackQueryParser) : base(commandHandlerTools, callbackQueryParser)
-        { }
+        private EntityContext Db { get; }
 
-        protected override async Task<IInformationSet> GetInformationSet(CancellationToken cancellationToken)
+        public WorkoutCH(EntityContext entityContext) 
+            : base()
         {
-            Func<WorkoutCH, CancellationToken, Task<IInformationSet>> selectedCommand = GetSelectedCommand();
+            this.Db = entityContext;
+        }
 
-            IInformationSet informationSet = await selectedCommand(this, cancellationToken);
+        protected override async Task<IInformationSet> GetInformationSet(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
+        {
+            CallBackCHTools callBackCHTools = (CallBackCHTools)commandHandlerTools;
+            CallbackQueryParser callbackQueryParser = callBackCHTools.CallbackQueryParser;
 
-            CheckInformationSet(informationSet);
+            Func<WorkoutCH, CallBackCHTools, CancellationToken, Task<IInformationSet>> selectedCommand = GetSelectedCommand(callbackQueryParser.SubDirection);
+
+            IInformationSet informationSet = await selectedCommand(this, callBackCHTools, cancellationToken);
+
+            CheckInformationSet(informationSet, callbackQueryParser.Direction, callbackQueryParser.SubDirection);
 
             return informationSet;
         }
 
-        protected Func<WorkoutCH, CancellationToken, Task<IInformationSet>> GetSelectedCommand()
-            => commandMap.GetValueOrDefault(callbackQueryParser.SubDirection)
-                ?? throw new NotImplementedException($"Неожиданный callbackQueryParser.SubDirection: {callbackQueryParser.SubDirection}");
+        protected Func<WorkoutCH, CallBackCHTools, CancellationToken, Task<IInformationSet>> GetSelectedCommand(string subDirection)
+            => commandMap.GetValueOrDefault(subDirection)
+                ?? throw new NotImplementedException($"Неожиданный callbackQueryParser.SubDirection: {subDirection}");
 
-        private IInformationSet WorkoutCommand()
+        private IInformationSet WorkoutCommand(CallBackCHTools callBackCHTools)
         {
-            this.CurrentUserContext.Navigation.ResetNavigation(); // not necessary, but just in case
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            currentUserContext.Navigation.ResetNavigation(); // not necessary, but just in case
 
             // immediately first set the active cycle as current
-            this.CurrentUserContext.DataManager.SetCurrentDomain(this.CurrentUserContext.ActiveCycle.ThrowIfNull());
+            currentUserContext.DataManager.SetCurrentDomain(currentUserContext.ActiveCycle.ThrowIfNull());
 
-            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.DaysListWithLastWorkout, ButtonsSet.Main);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -62,8 +74,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private async Task<IInformationSet> LastResultsCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> LastResultsCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
+            CallbackQueryParser callbackQueryParser = callBackCHTools.CallbackQueryParser;
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
             ResponseTextBuilder responseTextBuilder;
             string information;
             (ButtonsSet, ButtonsSet) buttonsSets;
@@ -71,7 +86,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             switch (callbackQueryParser.DomainType)
             {
                 case CommonConsts.DomainsAndEntities.Exercises:
-                    IEnumerable<int> activeDayIDs = this.CurrentUserContext.ActiveCycle.ThrowIfNull().Days.Where(d => !d.IsArchive)
+                    IEnumerable<int> activeDayIDs = currentUserContext.ActiveCycle.ThrowIfNull().Days.Where(d => !d.IsArchive)
                                                                                                           .Select(d => d.Id);
 
                     List<int> activeExercisesIDsInActiveDays = await this.Db.Exercises.Where(e => !e.IsArchive && activeDayIDs.Contains(e.DayId))
@@ -98,12 +113,12 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
                     responseTextBuilder = new ResponseTextBuilder("Последняя тренировка:", 
                                                                   information, 
-                                                                  $"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
+                                                                  $"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
                     buttonsSets = (ButtonsSet.DaysListWithLastWorkout, ButtonsSet.Main);
                     break;
 
                 case CommonConsts.DomainsAndEntities.Day:
-                    List<int> exercisesIDs = this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Exercises.Where(e => !e.IsArchive)
+                    List<int> exercisesIDs = currentUserContext.DataManager.CurrentDay.ThrowIfNull().Exercises.Where(e => !e.IsArchive)
                                                                                                                    .Select(d => d.Id)
                                                                                                                    .ToList();
                     IEnumerable<ResultExercise> lastResultsExercisesInCurrentDay;
@@ -127,7 +142,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                     information = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(lastResultsExercisesInCurrentDay);
                     responseTextBuilder = new ResponseTextBuilder("Последние результаты упражнений из этого дня:", 
                                                                   information, 
-                                                                  $"Выберите упражнение или посмотрите предыдущие результаты дня {this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBold()} ({this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})");
+                                                                  $"Выберите упражнение или посмотрите предыдущие результаты дня {currentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBold()} ({currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})");
                     buttonsSets = (ButtonsSet.ExercisesListWithLastWorkoutForDay, ButtonsSet.DaysListWithLastWorkout);
                     break;
                 default:
@@ -139,8 +154,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet StartFindResultsByDateCommand()
+        private IInformationSet StartFindResultsByDateCommand(CallBackCHTools callBackCHTools)
         {
+            CallbackQueryParser callbackQueryParser = callBackCHTools.CallbackQueryParser;
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Введите дату искомой тренировки", CommonConsts.Exercise.FindResultsByDateFormat);
             (ButtonsSet, ButtonsSet) buttonsSets;
 
@@ -148,7 +166,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             {
                 case CommonConsts.DomainsAndEntities.Exercises:
 
-                    this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.FindResultsByDate);
+                    currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.FindResultsByDate);
 
                     buttonsSets = (ButtonsSet.None, ButtonsSet.DaysListWithLastWorkout); 
 
@@ -156,7 +174,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
                 case CommonConsts.DomainsAndEntities.Day:
 
-                    this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.FindResultsByDateInDay);
+                    currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.FindResultsByDateInDay);
 
                     buttonsSets = (ButtonsSet.None, ButtonsSet.ExercisesListWithLastWorkoutForDay);
 
@@ -171,15 +189,18 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private async Task<IInformationSet> FindResultsByDateCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> FindResultsByDateCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
+            CallbackQueryParser callbackQueryParser = callBackCHTools.CallbackQueryParser;
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
             string finderDate = callbackQueryParser.GetRequiredAdditionalParameter(0);
 
             bool isNeedFindByCurrentDay = callbackQueryParser.DomainType == CommonConsts.DomainsAndEntities.Exercise;
 
             string target = isNeedFindByCurrentDay
-                    ? $"Выберите упражнение или посмотрите предыдущие результаты дня {this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()} ({this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})"
-                    : $"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}";
+                    ? $"Выберите упражнение или посмотрите предыдущие результаты дня {currentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()} ({currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})"
+                    : $"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}";
          
             IInformationSet informationSet;
 
@@ -197,7 +218,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             }
 
             informationSet = await SharedExercisesAndResultsLogicHelper.GetInformationSetWithTextResultsByDateCommand(this.Db, 
-                                                                                                                      this.CurrentUserContext, 
+                                                                                                                      currentUserContext, 
                                                                                                                       dateTime, 
                                                                                                                       isNeedFindByCurrentDay,
                                                                                                                       cancellationToken);
@@ -205,9 +226,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet StartExerciseTimerCommand()
+        private IInformationSet StartExerciseTimerCommand(CallBackCHTools callBackCHTools)
         {
-            this.CurrentUserContext.DataManager.SetCurrentDateTimeToExerciseTimer();
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            currentUserContext.DataManager.SetCurrentDateTimeToExerciseTimer();
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Таймер запущен");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.FixExerciseTimer, ButtonsSet.None);
@@ -217,17 +240,19 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet StopExerciseTimerCommand()
+        private IInformationSet StopExerciseTimerCommand(CallBackCHTools callBackCHTools)
         {
-            string timerValue = GetTimerValue();
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            string timerValue = GetTimerValue(callBackCHTools);
 
             DTOResultExercise resultExercise = new DTOResultExercise() { FreeResult = timerValue, DateTime = DateTime.Now};
 
-            this.CurrentUserContext.DataManager.AddTempResultsExercise([resultExercise]);
+            currentUserContext.DataManager.AddTempResultsExercise([resultExercise]);
 
-            this.CurrentUserContext.DataManager.ResetExerciseTimer();
+            currentUserContext.DataManager.ResetExerciseTimer();
 
-            this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.AddCommentForExerciseTimer);
+            currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.AddCommentForExerciseTimer);
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Результат: {timerValue.AddBold()}", 
                 "Если требуется, введите комментарий к результату или выберите интересующее действие");
@@ -238,9 +263,9 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ShowExerciseTimerCommand()
+        private IInformationSet ShowExerciseTimerCommand(CallBackCHTools callBackCHTools)
         {
-            string timerValue = GetTimerValue();
+            string timerValue = GetTimerValue(callBackCHTools);
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"С момента запуска таймера прошло: {timerValue.AddBold()}",
                 "Выберите интересующее действие");
@@ -251,14 +276,16 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ResetResultsExerciseCommand()
+        private IInformationSet ResetResultsExerciseCommand(CallBackCHTools callBackCHTools)
         {
-            this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
 
-            this.CurrentUserContext.DataManager.ResetTempResultsExercise();
+            currentUserContext.Navigation.ResetMessageNavigationTarget();
 
-            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Результат упражнения '{this.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.AddBoldAndQuotes()}' был сброшен",
-                $"Выберите упражнение или посмотрите предыдущие результаты дня {this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBold()} ({this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})");
+            currentUserContext.DataManager.ResetTempResultsExercise();
+
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Результат упражнения '{currentUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.AddBoldAndQuotes()}' был сброшен",
+                $"Выберите упражнение или посмотрите предыдущие результаты дня {currentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBold()} ({currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.ExercisesListWithLastWorkoutForDay, ButtonsSet.DaysListWithLastWorkout);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -266,21 +293,23 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private async Task<IInformationSet> SaveResultsExerciseCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> SaveResultsExerciseCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
-            foreach (DTOResultExercise tempResultsExercise in this.CurrentUserContext.DataManager.TempResultsExercise.ThrowIfNull())
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            foreach (DTOResultExercise tempResultsExercise in currentUserContext.DataManager.TempResultsExercise.ThrowIfNull())
             {
-                tempResultsExercise.Exercise = this.CurrentUserContext.DataManager.CurrentExercise;
-                this.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Add(tempResultsExercise);
+                tempResultsExercise.Exercise = currentUserContext.DataManager.CurrentExercise;
+                currentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Add(tempResultsExercise);
             }
-            await this.Db.AddEntities(this.CurrentUserContext.DataManager.TempResultsExercise, cancellationToken);
+            await this.Db.AddEntities(currentUserContext.DataManager.TempResultsExercise, cancellationToken);
 
-            this.CurrentUserContext.DataManager.ResetTempResultsExercise();
+            currentUserContext.DataManager.ResetTempResultsExercise();
 
-            this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+            currentUserContext.Navigation.ResetMessageNavigationTarget();
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Введённые данные сохранены", 
-                $"Выберите упражнение или посмотрите предыдущие результаты дня {this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}");
+                $"Выберите упражнение или посмотрите предыдущие результаты дня {currentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.ExercisesListWithLastWorkoutForDay, ButtonsSet.DaysListWithLastWorkout);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -288,11 +317,13 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
         
-        private string GetTimerValue()
+        private string GetTimerValue(CallBackCHTools callBackCHTools)
         {
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
             DateTime currentTime = DateTime.Now;
 
-            TimeSpan timerResult = currentTime.Subtract(this.CurrentUserContext.DataManager.ExerciseTimer);
+            TimeSpan timerResult = currentTime.Subtract(currentUserContext.DataManager.ExerciseTimer);
 
             string timerResultStr = $"{timerResult.ToString(CommonConsts.Common.TimeFormatTimeSpan)}";
 

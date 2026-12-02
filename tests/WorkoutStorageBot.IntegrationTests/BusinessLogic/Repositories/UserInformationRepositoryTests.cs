@@ -1,8 +1,9 @@
 ﻿using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
+using Telegram.Bot.Types;
 using WorkoutStorageBot.BusinessLogic.Repositories;
-using WorkoutStorageBot.Core.Logging;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.UnitTests.Helpers;
 using WorkoutStorageModels.Entities.BusinessLogic;
@@ -12,27 +13,22 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Repositories
     public class UserInformationRepositoryTests : IDisposable
     {
         private readonly EntityContextBuilder builder;
-
-        private readonly Mock<ILogger> loggerMock;
-
+        private readonly EntityContext entityContext;
+        private readonly Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock;
         private readonly UserInformationRepository userInformationRepository;
 
         public UserInformationRepositoryTests() 
         {
             builder = new EntityContextBuilder();
 
-            Mock<ICustomLoggerFactory> loggerFactoryMock = new();
+            userInformationRepositoryLoggerMock = new();
 
-            loggerMock = new();
+            entityContext = builder.Create()
+                                   .WithUserInformation()
+                                   .WithCycle()
+                                   .Build();
 
-            loggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
-
-            EntityContext entityContext = builder.Create()
-                                                 .WithUserInformation()
-                                                 .WithCycle()
-                                                 .Build();
-
-            userInformationRepository = new UserInformationRepository(entityContext);
+            userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
         }
 
         [Fact]
@@ -149,6 +145,95 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Repositories
             userInformation.Username.Should().Be(userName);
             userInformation.Cycles.Should().NotBeNullOrEmpty();
             userInformation.Cycles.Count.Should().BeGreaterThan(0);
+        }
+
+        [Fact]
+        public async Task CreateNewUserInformation_WithUserData_ShouldReturnUserInformation()
+        {
+            // Arrange
+            User newUser = new User()
+            {
+                Id = 1,
+                FirstName = "TestFirtsName",
+                Username = "TestUserName",
+            };
+
+            // Act 
+            UserInformation? userInformation = await this.userInformationRepository.CreateNewUserInformation(newUser, TestContext.Current.CancellationToken);
+
+            // Assert
+            userInformation.Should().NotBeNull();
+            userInformation.FirstName.Should().Be(newUser.FirstName);
+            userInformation.Username.Should().Be($"@{newUser.Username}");
+
+            userInformationRepositoryLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                                  It.IsAny<EventId>(),
+                                                                  It.IsAny<It.IsAnyType>(),
+                                                                  It.IsAny<Exception>(),
+                                                                  It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                                  Times.Once);
+        }
+
+        [Fact]
+        public async Task DeleteAccount_ShouldDeleteAccountAndWriteWarningLog()
+        {
+            // Arrange
+            UserInformation userInformation = await entityContext.UsersInformation.FirstAsync(TestContext.Current.CancellationToken);
+
+            // Act
+            await userInformationRepository.DeleteAccount(userInformation, TestContext.Current.CancellationToken);
+
+            // Assert
+            entityContext.UsersInformation.Should().BeEmpty();
+
+            userInformationRepositoryLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                                  It.IsAny<EventId>(),
+                                                                  It.IsAny<It.IsAnyType>(),
+                                                                  It.IsAny<Exception>(),
+                                                                  It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                                  Times.Once);
+        }
+
+        [Fact]
+        public async Task ChangeBlackListByUser_ShouldChangeBlackListByUserAndWriteWarningLog()
+        {
+            // Arrange
+            UserInformation userInformation = await entityContext.UsersInformation.FirstAsync(TestContext.Current.CancellationToken);
+            bool currentBlackListUserMode = userInformation.BlackList;
+
+            // Act
+            await userInformationRepository.ChangeBlackListByUser(userInformation, TestContext.Current.CancellationToken);
+
+            // Assert
+            userInformation.BlackList.Should().Be(!currentBlackListUserMode);
+
+            userInformationRepositoryLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                                  It.IsAny<EventId>(),
+                                                                  It.IsAny<It.IsAnyType>(),
+                                                                  It.IsAny<Exception>(),
+                                                                  It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                                  Times.Once);
+        }
+
+        [Fact]
+        public async Task ChangeWhiteListByUser_ShouldChangeWhiteListByUserAndWriteWarningLog()
+        {
+            // Arrange
+            UserInformation userInformation = await entityContext.UsersInformation.FirstAsync(TestContext.Current.CancellationToken);
+            bool currentWhiteListUserMode = userInformation.WhiteList;
+
+            // Act
+            await userInformationRepository.ChangeWhiteListByUser(userInformation, TestContext.Current.CancellationToken);
+
+            // Assert
+            userInformation.WhiteList.Should().Be(!currentWhiteListUserMode);
+
+            userInformationRepositoryLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                                  It.IsAny<EventId>(),
+                                                                  It.IsAny<It.IsAnyType>(),
+                                                                  It.IsAny<Exception>(),
+                                                                  It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                                  Times.Once);
         }
 
         public void Dispose()

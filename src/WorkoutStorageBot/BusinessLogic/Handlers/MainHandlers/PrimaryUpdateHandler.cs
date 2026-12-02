@@ -1,44 +1,52 @@
 ﻿using Microsoft.Extensions.Logging;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Context.StepStore;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
+using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.BusinessLogic.Helpers.Updates;
 using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Core.Repositories.Store;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
-using WorkoutStorageBot.Model.DTO.Log;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 {
     internal class PrimaryUpdateHandler : CoreHandler
     {
-        private IContextKeeper ContextKeeper => CoreTools.ContextKeeper;
+        private readonly ILogger logger;
+        private readonly UserInformationRepository userInformationRepository;
+        private readonly IContextKeeper contextKeeper;
+        private readonly ConfigurationManager configurationManager;
+        private readonly AccessChecker accessChecker;
+        private readonly IBotResponseSender botResponseSender;
 
-        private IBotResponseSender BotResponseSender => CoreTools.BotResponseSender;
-
-        private AdminWrapper AdminWrapper { get; }
-
-        protected override ILogger Logger { get; }
-
-        internal PrimaryUpdateHandler(CoreTools coreTools, RepositoriesStore repositoriesStore) : base(coreTools, repositoriesStore, nameof(PrimaryUpdateHandler))
+        public PrimaryUpdateHandler(ILogger<PrimaryUpdateHandler> logger,
+                                    UserInformationRepository userInformationRepository,
+                                    ConfigurationManager configurationManager,
+                                    AccessChecker accessChecker,
+                                    IContextKeeper contextKeeper,
+                                    IBotResponseSender botResponseSender
+                                    ) 
+            : base()
         {
-            this.Logger = CoreTools.LoggerFactory.CreateLogger<PrimaryUpdateHandler>();
-
-            this.AdminWrapper = RepositoriesStore.InitRepository(x => new AdminWrapper(x, coreTools.ConfigurationData, coreTools.LoggerFactory));
+            this.logger = logger;
+            this.userInformationRepository = userInformationRepository;
+            this.configurationManager = configurationManager;
+            this.accessChecker = accessChecker;
+            this.contextKeeper = contextKeeper;
+            this.botResponseSender = botResponseSender;
         }
 
         internal override async Task<HandlerResult> Process(HandlerResult handlerResult, CancellationToken cancellationToken)
@@ -74,7 +82,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
         {
             handlerResult.IsNeedStopFurtherProcessing = true;
 
-            Logger.LogWarning($"Получен неизвестный update c типом {unknownUpdateInfo.UpdateType.ToString()}");
+            logger.LogWarning($"Получен неизвестный update c типом {unknownUpdateInfo.UpdateType.ToString()}");
         }
 
         private async Task<(UserContext? userContext, bool isNewContext)> TryGetOrCreateContext(User user, CancellationToken cancellationToken)
@@ -83,46 +91,54 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             if (userContext == null)
                 return (await TryCreateNewContext(user, cancellationToken), true);
-            else if (AdminWrapper.UserHasAccess(userContext.UserInformation))
+            else if (this.accessChecker.UserHasAccess(userContext.UserInformation))
                 return (userContext, false);
             else
                 return (null, false);
         }
 
         private UserContext? GetExistingContext(long userID)
-            => ContextKeeper.HasContext(userID)
-                ? ContextKeeper.GetContext(userID)
+            => this.contextKeeper.HasContext(userID)
+                ? this.contextKeeper.GetContext(userID)
                 : null;
 
         private async Task<UserContext?> TryCreateNewContext(User user, CancellationToken cancellationToken)
         {
             UserInformation? userInformation = await GetOrTryCreateNewUserInformation(user, cancellationToken);
 
-            if (userInformation == null || !AdminWrapper.UserHasAccess(userInformation))
+            if (userInformation == null || !this.accessChecker.UserHasAccess(userInformation))
                 return null;
 
-            Roles currentRoles = GetUserRoles(userInformation);
+            Roles currentRoles = this.accessChecker.GetUserRoles(userInformation);
 
             DTOUserInformation DTOCurrentUser = userInformation.ToDTOUserInformation();
 
-            UserContext userContext = new UserContext(DTOCurrentUser, currentRoles, CoreTools.ConfigurationData.Bot.IsNeedLimits);
+            UserContext userContext = new UserContext(DTOCurrentUser, currentRoles, this.configurationManager.IsNeedLimits);
 
-            ContextKeeper.SetContext(user.Id, userContext);
+            this.contextKeeper.SetContext(user.Id, userContext);
 
             return userContext;
         }
 
         private async Task<UserInformation?> GetOrTryCreateNewUserInformation(User user, CancellationToken cancellationToken)
-            => await AdminWrapper.GetFullUserInformationWithoutTracking(user.Id, cancellationToken) 
-                ?? await AdminWrapper.TryCreateNewUserInformation(user, cancellationToken);
-
-        private Roles GetUserRoles(UserInformation currentUser)
         {
-            Roles currentRoles = AdminWrapper.UserIsOwner(currentUser.UserId)
-                    ? Roles.Admin
-                    : Roles.User;
+            UserInformation? userInformation = await this.userInformationRepository.GetFullUserInformationWithoutTracking(user.Id, cancellationToken);
 
-            return currentRoles;
+            if (userInformation != null)
+                return userInformation;
+
+            if (!configurationManager.WhiteListIsEnable)
+            {
+                userInformation = await this.userInformationRepository.CreateNewUserInformation(user, cancellationToken);
+
+                return userInformation;
+            }
+            else
+            {
+                logger.LogWarning($"Не удалось создать нового пользователя {user.Id} ({user.Username}), т.к. включен режим белого списка");
+
+                return default;
+            }
         }
 
         private PrimaryHandlerResult CreatePrimaryHandlerResult(ShortUpdateInfo shortUpdateInfo, UserContext userContext, bool isNewContext)
@@ -150,7 +166,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             // Не обязательно. Чтобы не было анимации "зависание кнопки" в ТГ боте
             if (primaryHandledData.ShortUpdateInfo.UpdateType == UpdateType.CallbackQuery)
-                await this.BotResponseSender.AnswerCallbackQuery(primaryHandledData.Update.CallbackQuery!.Id, cancellationToken);
+                await this.botResponseSender.AnswerCallbackQuery(primaryHandledData.Update.CallbackQuery!.Id, cancellationToken);
 
             if (primaryHandledData.IsNewContext)
                 SetInformationSetForNewContext(primaryHandledData);
@@ -175,11 +191,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             primaryHandledData.IsNeedSendResponse = true;
             primaryHandledData.IsNeedStopFurtherProcessing = true;
 
-            Logger.Log(LogLevel.Information,
-                       eventId,
-                       new LogData() { Message = message, TelegramUserId = shortUpdateInfo.User.Id },
-                       null,
-                       LogFormatter.SimpleFormatter);
+            using (this.logger.BeginScope("{TelegramUserId}", shortUpdateInfo.User.Id))
+            {
+                this.logger.LogInformation(eventId, message);
+            }
         }
 
         private void LoggingExpectedUpdateType(User user, string data, UpdateType updateType)
@@ -207,11 +222,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             EventId eventId = EventIDHelper.GetNextEventIdThreadSafe(CommonConsts.EventNames.ExpectedUpdateType);
 
-            Logger.Log(logLevel,
-                       eventId,
-                       new LogData() { Message = message, TelegramUserId = user.Id },
-                       null,
-                       LogFormatter.SimpleFormatter);
+            using (this.logger.BeginScope("{TelegramUserId}", user.Id))
+            {
+                this.logger.Log(logLevel, eventId, message);
+            }
         }
 
         private void SetInformationSetForNewContext(PrimaryHandlerResult primaryHandledData)

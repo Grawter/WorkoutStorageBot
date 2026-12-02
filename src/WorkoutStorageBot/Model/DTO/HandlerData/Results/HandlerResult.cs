@@ -4,7 +4,7 @@ namespace WorkoutStorageBot.Model.DTO.HandlerData.Results
 {
     internal class HandlerResult
     {
-        internal required Update Update { get; init; }
+        public required Update Update { get; init; }
 
         internal bool IsNeedStopBot { get; set; }
 

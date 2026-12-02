@@ -1,14 +1,17 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using WorkoutStorageBot.Core.Repositories.Abstraction;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageModels.Entities.Core.Logging;
 
 namespace WorkoutStorageBot.BusinessLogic.Repositories
 {
-    internal class LogsRepository : CoreRepository
+    internal class LogsRepository
     {
-        internal LogsRepository(EntityContext db) : base(db, nameof(LogsRepository))
-        {}
+        private readonly EntityContext db;
+
+        public LogsRepository(EntityContext db)
+        {
+            this.db = db;
+        }
 
         internal IQueryable<Log> GetLastLogs(int count)
             => db.Logs.AsNoTracking()

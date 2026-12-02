@@ -11,13 +11,12 @@ using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
+using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Extensions;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
@@ -33,15 +32,21 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
         private readonly EntityContext entityContext;
 
+        private readonly Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock;
+
+        private readonly Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock;
+
         private readonly Mock<IContextKeeper> contextKeeperMock;
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
-
-        private readonly Mock<ILogger> loggerMock;
+        private readonly UserInformationRepository userInformationRepository;
 
         private readonly CommandHandlerTools commandHandlerTools;
+
+        private readonly int direction;
+
+        private readonly SettingsCH settingsCH;
 
         private UserContext CurrentUserContext => commandHandlerTools.HandlerResult.CurrentUserContext;
         private IInformationSet InformationSet => commandHandlerTools.HandlerResult.InformationSet.ThrowIfNull();
@@ -62,19 +67,19 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             contextKeeperMock = new();
             botResponseSenderMock = new();
-            customLoggerFactoryMock = new();
-            loggerMock = new();
 
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
+            configurationManagerLoggerMock = new();
+            userInformationRepositoryLoggerMock = new();
 
-            CoreTools coreTools = new CoreTools()
+            ConfigurationData configurationData = new ConfigurationData()
             {
-                ConfigurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" } },
-                Db = entityContext,
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
+                DB = new DbSettings() 
+                {
+                    Database = "test" 
+                }
             };
+
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
@@ -90,15 +95,19 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             commandHandlerTools = new CommandHandlerTools()
             {
-                CoreTools = coreTools,
                 HandlerResult = new UpdateHandlerResult()
                 {
                     CurrentUserContext = userContext,
                     Update = update,
                     ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.CallbackQuery, true)
                 },
-                RepositoriesStore = new RepositoriesStore(entityContext),
             };
+
+            userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
+
+            direction = 2;
+
+            settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, userInformationRepository);
         }
 
         [Fact]
@@ -107,12 +116,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Settings";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             // Act
-            await settingsCH.Process(TestContext.Current.CancellationToken);
+            await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.Settings);
@@ -132,12 +145,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ArchiveStore";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             // Act
-            await settingsCH.Process(TestContext.Current.CancellationToken);
+            await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -161,15 +178,19 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Archive";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             // Assert
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
                
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный callbackQueryParser.DomainType: {callbackQueryParser.DomainType}");
@@ -177,7 +198,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (domainType == "Cycles")
                 {
@@ -219,9 +240,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "UnArchive";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|{domainIDforUnArchive}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|{domainIDforUnArchive}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             bool hasDTODomain = domainIDforUnArchive > 0;
 
@@ -229,7 +254,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный callbackQueryParser.DomainType: {callbackQueryParser.DomainType}");
@@ -239,7 +264,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 if (hasDTODomain)
                 {
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     IDTODomain? DTODomain = null;
 
@@ -276,7 +301,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 }
                 else
                 {
-                    Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                    Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     ExceptionAssertions<InvalidOperationException> exceptionAssertions = await func.Should().ThrowAsync<InvalidOperationException>();
                     exceptionAssertions.WithMessage($"Not found archive {domainType.ToLower()} for unarchiving with ID = {domainIDforUnArchive}");
@@ -290,12 +315,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Export";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             // Act
-            await settingsCH.Process(TestContext.Current.CancellationToken);
+            await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -319,14 +348,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ExportTo";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|{exportFormat}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|{exportFormat}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (exportFormat == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный exportFormat: {exportFormat}");
@@ -334,7 +367,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (exportFormat == "Excel")
                 {
@@ -366,55 +399,47 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "AboutBot";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
-
-            SettingsCH? settingsCH = null;
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
             if (withTextAboutBot)
             {
-                // поднимаем зависимости локально для теста информации о боте
+                // Поднимаем зависимости локально для теста информации о боте
 
                 // Arrange
-                CoreTools localCoreTools = new CoreTools()
-                {
-                    ConfigurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" }, AboutBotText = "test1" },
-                    Db = entityContext,
-                    ContextKeeper = contextKeeperMock.Object,
-                    BotResponseSender = botResponseSenderMock.Object,
-                    LoggerFactory = customLoggerFactoryMock.Object,
-                };
-
-                DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-
-                UserContext localUserContext = new UserContext(localDTOCurrentUser);
-                localUserContext.DataManager.CreateAndSetCurrentCycle("testCycle", true, localDTOCurrentUser);
+                UserContext localUserContext = commandHandlerTools.HandlerResult.CurrentUserContext;
+                localUserContext.DataManager.CreateAndSetCurrentCycle("testCycle", true, localUserContext.UserInformation);
 
                 Update update = new Update();
 
-                CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+                ConfigurationData configurationDataLocal = new ConfigurationData()
                 {
-                    CoreTools = localCoreTools,
-                    HandlerResult = new UpdateHandlerResult()
+                    DB = new DbSettings()
                     {
-                        CurrentUserContext = localUserContext,
-                        Update = update,
-                        ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.CallbackQuery, true)
+                        Database = "test"
                     },
-                    RepositoriesStore = new RepositoriesStore(entityContext),
+                    AboutBotText = "test1"
                 };
 
-                settingsCH = new SettingsCH(localCommandHandlerTools, callbackQueryParser);
+                ConfigurationManager configurationManagerLocal = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationDataLocal);
+
+                CallBackCHTools callBackCHTools = new CallBackCHTools()
+                {
+                    HandlerResult = commandHandlerTools.HandlerResult,
+                    CallbackQueryParser = callbackQueryParser,
+                };
+
+                SettingsCH settingsCHLocal = new SettingsCH(entityContext, configurationManagerLocal, contextKeeperMock.Object, userInformationRepository);
 
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCHLocal.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                commandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                commandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
-                localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+                commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
-                IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
                 informationSet.Should().NotBeNull();
 
                 informationSet.Message.Should().Be("test1");
@@ -425,10 +450,14 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             }
             else
             {
-                settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+                CallBackCHTools callBackCHTools = new CallBackCHTools()
+                {
+                    HandlerResult = commandHandlerTools.HandlerResult,
+                    CallbackQueryParser = callbackQueryParser,
+                };
 
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -454,14 +483,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Setting";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный callbackQueryParser.ObjectType: {callbackQueryParser.DomainType}");
@@ -469,7 +502,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (domainType == "Cycles")
                 {
@@ -514,9 +547,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Add";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
 
@@ -524,7 +561,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный callbackQueryParser.DomainType: {callbackQueryParser.DomainType}");
@@ -536,7 +573,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     if (queryFrom == QueryFrom.Start || queryFrom == QueryFrom.Settings)
                     {
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         // Assert
                         InformationSet.Message.Should().Be("Введите название тренировочного цикла");
@@ -562,7 +599,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     if (queryFrom == QueryFrom.Start || queryFrom == QueryFrom.Settings)
                     {
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         // Assert
                         InformationSet.Message.Should().Be($"Введите название тренирочного дня для цикла {CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
@@ -588,7 +625,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     if (queryFrom == QueryFrom.Start || queryFrom == QueryFrom.Settings)
                     {
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         // Assert
                         InformationSet.Message.Should().Be(@$"Введите название(я) и тип(ы) упражнения(й) для дня {CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}
@@ -625,7 +662,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 }
                 else
                 {
-                    Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                    Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                     exceptionAssertions.WithMessage($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {queryFrom}");
@@ -642,9 +679,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ResetTempDomains";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             List<DTOExercise> dTOExercises = new List<DTOExercise>() { new DTOExercise() { Mode = ExercisesMods.Count, Name = "TestDTOExercise01" } };
             CurrentUserContext.DataManager.TryAddTempExercises(dTOExercises, out string? error);
@@ -652,7 +693,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -661,7 +702,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 CurrentUserContext.DataManager.TempExercises.Should().BeNull();
@@ -691,9 +732,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "SaveExercises";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|domainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|domainType|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
             List<DTOExercise> dTOExercises = new List<DTOExercise>() { new DTOExercise() { Mode = ExercisesMods.Count, Name = "TestDTOExercise01" } };
@@ -702,7 +747,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (queryFrom == QueryFrom.NoMatter)
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -711,7 +756,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (queryFrom == QueryFrom.Start)
                 {
@@ -762,14 +807,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "SettingExisting";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -778,7 +827,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (domainType == "Cycles")
                 {
@@ -823,11 +872,15 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Selected";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|{domainID}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|{domainID}|CallBackId");
 
             CurrentUserContext.Navigation.SetQueryFrom(queryFrom);
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Id.Should().Be(2);
             CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Id.Should().Be(2);
@@ -835,7 +888,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (domainType == "Other" || ((domainType == "Day" || domainType == "Exercise") && queryFrom == QueryFrom.Start))
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -849,7 +902,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (domainType == "Cycle")
                 {
@@ -960,14 +1013,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ChangeActive";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -982,7 +1039,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     currentActiveCycle.IsActive.Should().BeTrue();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     // Assert
                     currentActiveCycle.IsActive.Should().BeTrue();
@@ -1004,7 +1061,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     CurrentUserContext.DataManager.SetCurrentDomain(newSelectedCycle);
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     // Assert
                     currentActiveCycle.IsActive.Should().BeFalse();
@@ -1040,14 +1097,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Archiving";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1064,7 +1125,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                         currentActiveCycle.IsActive.Should().BeTrue();
 
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         // Assert
                         currentActiveCycle.IsActive.Should().BeTrue();
@@ -1091,7 +1152,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                         CurrentUserContext.DataManager.SetCurrentDomain(newSelectedCycle);
 
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         newSelectedCycle.IsArchive.Should().BeTrue();
 
@@ -1109,7 +1170,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     DTODay currentDay = CurrentUserContext.DataManager.CurrentDay.ThrowIfNull();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     // Assert
                     currentDay.IsArchive.Should().BeTrue();
@@ -1126,7 +1187,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     DTOExercise currentExercise = CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     // Assert
                     currentExercise.IsArchive.Should().BeTrue();
@@ -1158,14 +1219,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Replace";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1175,7 +1240,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (domainType == "Day")
                 {
@@ -1211,14 +1276,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ReplaceTo";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|{targetDomainID}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|{targetDomainID}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1232,7 +1301,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     if (CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Id == targetDomainID)
                     {
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         // Assert
                         InformationSet.Message.Should().Be(@$"Ошибка при переносе дня!
@@ -1254,7 +1323,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                         CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Days.Should().Contain(x => x.Id == dayForReplacement.Id && x.Name == dayForReplacement.Name);
 
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         destinationCycle.Days.Should().Contain(dayForReplacement);
                         CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Days.Should().NotContain(x => x.Id == dayForReplacement.Id && x.Name == dayForReplacement.Name);
@@ -1273,7 +1342,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     if (CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Id == targetDomainID)
                     {
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         // Assert
                         InformationSet.Message.Should().Be(@$"Ошибка при переносе упражнения!
@@ -1295,7 +1364,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                         CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Exercises.Should().Contain(x => x.Id == exerciseForReplacement.Id && x.Name == exerciseForReplacement.Name);
 
                         // Act
-                        await settingsCH.Process(TestContext.Current.CancellationToken);
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                         destinationDay.Exercises.Should().Contain(exerciseForReplacement);
                         CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Exercises.Should().NotContain(x => x.Id == exerciseForReplacement.Id && x.Name == exerciseForReplacement.Name);
@@ -1330,14 +1399,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ChangeName";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1347,7 +1420,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 if (domainType == "Cycle")
                 {
@@ -1391,14 +1464,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ChangeMode";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1408,7 +1485,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 InformationSet.Message.Should().Be(@$"Выберите новый тип для упражнения {CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().Name.AddBoldAndQuotes()}");
@@ -1432,14 +1509,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ChangedMode";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|{(int)newExercisesMods}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|{(int)newExercisesMods}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1452,7 +1533,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 currentExercise.Mode.Should().Be(ExercisesMods.Timer);
 
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken);
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 currentExercise.Mode.Should().Be(newExercisesMods);
@@ -1485,14 +1566,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Period";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}||{operation}|0|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}||{operation}|0|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (operation == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1506,14 +1591,14 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     builder.WithResultExercise();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     InformationSet.Message.Should().Be(@$"Тренировки успешно экспортированы!");
                 }
                 else
                 {
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                     InformationSet.Message.Should().Be(@$"Отсутствуют результаты для экспорта
 ======================
@@ -1552,14 +1637,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Delete";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1569,7 +1658,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await settingsCH.Process(TestContext.Current.CancellationToken); ;
+                await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 InformationSet.AdditionalParameters.Should().HaveCount(1);
                 InformationSet.AdditionalParameters.First().Key.Should().Be("DomainType");
@@ -1653,61 +1742,31 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         [InlineData("Exercise", false)]
         public async Task GetInformationSet_WithConfirmDeleteSubDirection_ShouldReturnExpectedIInformationSet(string domainType, bool currentCycleIsActive)
         {
-            // поднимаем зависимости локально для теста т.к. для удаления сущностей нужны detached entity
-
             // Arrange
-            EntityContextBuilder localBuilder = new EntityContextBuilder();
-            EntityContext localEntityContext = localBuilder.Create()
-                                   .WithUserInformation()
-                                   .WithCycleDetached(isArchive: true)
-                                   .WithCycleDetached(isArchive: false, isActive: true)
-                                   .WithDayDetached(isArchive: false)
-                                   .WithExerciseDetached(isArchive: false)
-                                   .Build();
-            
-            CoreTools localCoreTools = new CoreTools()
-            {
-                ConfigurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" }, AboutBotText = "test1" },
-                Db = localEntityContext,
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
-            };
+            DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
-            DTOUserInformation localDTOCurrentUser = localEntityContext.UsersInformation.First().ToDTOUserInformation();
-
-            UserContext localUserContext = new UserContext(localDTOCurrentUser);
-            DTOCycle DTOCycle = localBuilder.TestCycle.ToDTOCycle(localDTOCurrentUser);
-            localUserContext.DataManager.SetCurrentDomain(DTOCycle);
-            DTODay DTODay = localBuilder.TestDay.ToDTODay(DTOCycle);
-            localUserContext.DataManager.SetCurrentDomain(DTODay);
-            DTOExercise DTOExercise = localBuilder.TestExercise.ToDTOExercise(DTODay);
-            localUserContext.DataManager.SetCurrentDomain(DTOExercise);
-
-            Update update = new Update();
-
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
-            {
-                CoreTools = localCoreTools,
-                HandlerResult = new UpdateHandlerResult()
-                {
-                    CurrentUserContext = localUserContext,
-                    Update = update,
-                    ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.CallbackQuery, true)
-                },
-                RepositoriesStore = new RepositoriesStore(localEntityContext),
-            };
+            UserContext userContext = new UserContext(DTOCurrentUser);
+            DTOCycle DTOCycle = builder.TestCycle.ToDTOCycle(DTOCurrentUser);
+            userContext.DataManager.SetCurrentDomain(DTOCycle);
+            DTODay DTODay = builder.TestDay.ToDTODay(DTOCycle);
+            userContext.DataManager.SetCurrentDomain(DTODay);
+            DTOExercise DTOExercise = builder.TestExercise.ToDTOExercise(DTODay);
+            userContext.DataManager.SetCurrentDomain(DTOExercise);
 
             string subDirection = "ConfirmDelete";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            SettingsCH settingsCH = new SettingsCH(localCommandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await settingsCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -1720,16 +1779,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
                 if (domainType == "Account")
                 {
-                    localEntityContext.UsersInformation.Any(x => x.Id == localCommandHandlerTools.HandlerResult.CurrentUserContext.UserInformation.Id).Should().BeTrue();
+                    entityContext.UsersInformation.Any(x => x.Id == commandHandlerTools.HandlerResult.CurrentUserContext.UserInformation.Id).Should().BeTrue();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
-                    informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                    informationSet = commandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     // Assert
-                    localEntityContext.UsersInformation.Any(x => x.Id == localCommandHandlerTools.HandlerResult.CurrentUserContext.UserInformation.Id).Should().BeFalse();
+                    entityContext.UsersInformation.Any(x => x.Id == commandHandlerTools.HandlerResult.CurrentUserContext.UserInformation.Id).Should().BeFalse();
 
                     informationSet.Message.Should().Be("Аккаунт успешно удалён");
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.None));
@@ -1738,40 +1797,40 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 }
                 else if (domainType == "Cycle")
                 {
-                    DTOCycle currentCycle = localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull();
+                    DTOCycle currentCycle = commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull();
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.IsActive = currentCycleIsActive;
+                    commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().IsActive = currentCycleIsActive;
 
-                    localEntityContext.Cycles.Any(x => x.Id == currentCycle.Id).Should().BeTrue();
+                    entityContext.Cycles.Any(x => x.Id == currentCycle.Id).Should().BeTrue();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
-                    informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                    informationSet = commandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     if (currentCycleIsActive)
                     {
                         // Assert
-                        localEntityContext.Cycles.Any(x => x.Id == currentCycle.Id).Should().BeTrue();
+                        entityContext.Cycles.Any(x => x.Id == currentCycle.Id).Should().BeTrue();
 
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
+                        commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
 
                         informationSet.Message.Should().Be(@$"Ошибка при удалении!
 ======================
 Нельзя удалить активный цикл!
 ======================
 
-Выберите интересующую настройку для цикла {localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()}
+Выберите интересующую настройку для цикла {commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}
 ");
                         informationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycle, ButtonsSet.CyclesList));
                     }
                     else
                     {
                         // Assert
-                        localEntityContext.Cycles.Any(x => x.Id == currentCycle.Id).Should().BeFalse();
+                        entityContext.Cycles.Any(x => x.Id == currentCycle.Id).Should().BeFalse();
 
-                        localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.Should().BeNull();
+                        commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.Should().BeNull();
 
                         informationSet.Message.Should().Be(@$"Цикл {currentCycle.Name.AddBoldAndQuotes()} удалён!
 ======================
@@ -1783,59 +1842,59 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 }
                 else if (domainType == "Day")
                 {
-                    DTODay currentDay = localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull();
+                    DTODay currentDay = commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull();
 
-                    localEntityContext.Days.Any(x => x.Id == currentDay.Id).Should().BeTrue();
+                    entityContext.Days.Any(x => x.Id == currentDay.Id).Should().BeTrue();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
-                    informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                    informationSet = commandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     // Assert
-                    localEntityContext.Days.Any(x => x.Id == currentDay.Id).Should().BeFalse();
+                    entityContext.Days.Any(x => x.Id == currentDay.Id).Should().BeFalse();
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.Should().BeNull();
+                    commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.Should().BeNull();
 
                     informationSet.Message.Should().Be(@$"День {currentDay.Name.AddBoldAndQuotes()} удалён!
 ======================
 
-Выберите интересующий день из цикла {localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}
+Выберите интересующий день из цикла {commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}
 ");
 
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
                 }
                 else
                 {
-                    DTOExercise currentExercise = localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull();
+                    DTOExercise currentExercise = commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull();
 
-                    localEntityContext.Exercises.Any(x => x.Id == currentExercise.Id).Should().BeTrue();
+                    entityContext.Exercises.Any(x => x.Id == currentExercise.Id).Should().BeTrue();
 
                     // Act
-                    await settingsCH.Process(TestContext.Current.CancellationToken);
+                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
-                    informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+                    informationSet = commandHandlerTools.HandlerResult.InformationSet;
                     informationSet.Should().NotBeNull();
 
                     // Assert
-                    localEntityContext.Exercises.Any(x => x.Id == currentExercise.Id).Should().BeFalse();
+                    entityContext.Exercises.Any(x => x.Id == currentExercise.Id).Should().BeFalse();
 
-                    localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.Should().BeNull();
+                    commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentExercise.Should().BeNull();
 
                     informationSet.Message.Should().Be(@$"Упражнение {currentExercise.Name.AddBoldAndQuotes()} удалёно!
 ======================
 
-Выберите интересующее упражнение из дня {localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()} ({localCommandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})
+Выберите интересующее упражнение из дня {commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()} ({commandHandlerTools.HandlerResult.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBold()})
 ");
 
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.ExercisesList, ButtonsSet.SettingExercises));
                 }
 
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
-                localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                commandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                commandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
 
-                localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+                commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
                 informationSet.ParseMode.Should().Be(ParseMode.Html);
             }

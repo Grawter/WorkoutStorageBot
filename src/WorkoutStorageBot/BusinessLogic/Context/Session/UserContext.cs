@@ -4,7 +4,7 @@ using WorkoutStorageBot.Model.DTO.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Context.Session
 {
-    public class UserContext
+    internal class UserContext
     {
         internal DTOUserInformation UserInformation { get; }
         

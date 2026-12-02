@@ -1,22 +1,41 @@
-using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.Abstraction;
+using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Core.Handlers.Abstraction;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
+using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 
 namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler
 {
     internal abstract class MessageCH : CommandHandler
     {
-        protected readonly MessageTextBuilder requestTextBuilder;
-        internal MessageCH(CommandHandlerTools commandHandlerTools, MessageTextBuilder requestTextBuilder) : base(commandHandlerTools)
+        internal MessageCH() 
+            : base()
+        {}
+
+        internal override async Task Process(AuthorizedHandlerResult handlerResult, CancellationToken cancellationToken)
         {
-            this.requestTextBuilder = requestTextBuilder;
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(handlerResult.ShortUpdateInfo.Data);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                MessageTextBuilder = messageTextBuilder,
+                HandlerResult = handlerResult,
+            };
+
+            await Process(textMessageCHTools, cancellationToken);
         }
 
-        protected void CheckInformationSet(IInformationSet informationSet)
+        internal override async Task Process(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
+        {
+            commandHandlerTools.HandlerResult.IsNeedSendResponse = true;
+            commandHandlerTools.HandlerResult.InformationSet = await GetInformationSet(commandHandlerTools, cancellationToken);
+        }
+
+        protected void CheckInformationSet(IInformationSet informationSet, MessageNavigationTarget messageNavigationTarget)
         {
             if (informationSet == null)
-                throw new InvalidOperationException($"Операция '{this.CurrentUserContext.Navigation.MessageNavigationTarget}' вернула пустой {nameof(informationSet)}");
+                throw new InvalidOperationException($"Операция '{messageNavigationTarget}' вернула пустой {nameof(informationSet)}");
         }
     }
 }

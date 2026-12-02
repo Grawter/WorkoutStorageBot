@@ -2,7 +2,7 @@
 
 namespace WorkoutStorageBot.BusinessLogic.Context.Global
 {
-    public interface IContextKeeper
+    internal interface IContextKeeper
     {
         bool HasContext(long userID);
 

@@ -2,7 +2,7 @@
 {
     internal class CallbackQueryParser
     {
-        internal CallbackQueryParser(string data)
+        public CallbackQueryParser(string data)
         {
             ArgumentNullException.ThrowIfNullOrWhiteSpace(data);
 

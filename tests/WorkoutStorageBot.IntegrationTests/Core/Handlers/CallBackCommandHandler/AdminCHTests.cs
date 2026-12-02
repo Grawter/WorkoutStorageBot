@@ -10,13 +10,12 @@ using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
+using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Extensions;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
@@ -34,11 +33,11 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
-
-        private readonly Mock<ILogger> loggerMock;
-
         private readonly CommandHandlerTools commandHandlerTools;
+
+        private readonly int direction;
+
+        private readonly AdminCH adminCH;
 
         private UserContext CurrentUserContext => commandHandlerTools.HandlerResult.CurrentUserContext;
         private IInformationSet InformationSet => commandHandlerTools.HandlerResult.InformationSet.ThrowIfNull();
@@ -52,19 +51,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             contextKeeperMock = new();
             botResponseSenderMock = new();
-            customLoggerFactoryMock = new();
-            loggerMock = new();
 
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
+            Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
+            Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
 
-            CoreTools coreTools = new CoreTools()
+            ConfigurationData configurationData = new ConfigurationData()
             {
-                ConfigurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test"} },
-                Db = entityContext,
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
+                DB = new DbSettings() { Database = "test" },
+                Bot = new BotSettings() { Token = "1" }
             };
+
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
@@ -75,32 +72,27 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             commandHandlerTools = new CommandHandlerTools()
             {
-                CoreTools = coreTools,
                 HandlerResult = new UpdateHandlerResult()
                 {
                     CurrentUserContext = userContext,
                     Update = update,
                     ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.CallbackQuery, true)
                 },
-                RepositoriesStore = new RepositoriesStore(entityContext),
             };
+
+            LogsRepository logsRepository = new LogsRepository(entityContext);
+
+            direction = 3;
+
+            adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, configurationManager);
         }
 
         [Fact]
         public async Task GetInformationSet_WithAdminSubDirectionWithoutAdminRoles_ShouldReturnExpectedIInformationSet()
         {
-            // поднимаем зависимости локально для единичного теста без админ прав
+            // Поднимаем зависимости локально для единичного теста без админ прав
 
             // Arrange
-            CoreTools localCoreTools = new CoreTools()
-            {
-                ConfigurationData = new ConfigurationData(),
-                Db = entityContext,
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
-            };
-
             DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
             UserContext localUserContext = new UserContext(localDTOCurrentUser);
@@ -108,36 +100,34 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             Update update = new Update();
 
-            CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
+            // Arrange
+            string subDirection = "Admin";
+
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
+
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
             {
-                CoreTools = localCoreTools,
+                CallbackQueryParser = callbackQueryParser,
                 HandlerResult = new UpdateHandlerResult()
                 {
                     CurrentUserContext = localUserContext,
                     Update = update,
                     ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.CallbackQuery, true)
                 },
-                RepositoriesStore = new RepositoriesStore(entityContext),
             };
 
-            // Arrange
-            string subDirection = "Admin";
-
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
-
-            AdminCH adminCH = new AdminCH(localCommandHandlerTools, callbackQueryParser);
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
-            IInformationSet? informationSet = localCommandHandlerTools.HandlerResult.InformationSet;
+            IInformationSet? informationSet = callBackCHTools.HandlerResult.InformationSet;
             informationSet.Should().NotBeNull();
 
             // Assert
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
-            localCommandHandlerTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+            callBackCHTools.HandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+            callBackCHTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
-            localCommandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+            callBackCHTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
             informationSet.Message.Should().Be("Отказано в действии");
             informationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
@@ -151,12 +141,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Admin";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult,
+            };
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -176,12 +170,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Logs";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult,
+            };
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -203,9 +201,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ShowLastLog";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
 
             if (withLogs)
             {
@@ -219,7 +221,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             }
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -256,9 +258,13 @@ TestLog
             // Arrange
             string subDirection = "ShowLastExceptionLogs";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
 
             if (withLogs)
             {
@@ -278,7 +284,7 @@ TestLog
             }
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -320,12 +326,16 @@ TestLog2
             // Arrange
             string subDirection = "FindLogByID";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -345,12 +355,16 @@ TestLog2
             // Arrange
             string subDirection = "FindLogByEventID";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -370,12 +384,12 @@ TestLog2
             // Arrange
             string subDirection = "AdminUsers";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() { CallbackQueryParser = callbackQueryParser, HandlerResult = commandHandlerTools.HandlerResult };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -395,15 +409,19 @@ TestLog2
             // Arrange
             string subDirection = "ShowCountActiveSessions";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
             int countActiveSessions = 2;
             contextKeeperMock.Setup(x => x.Count).Returns(countActiveSessions);
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools,TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -423,12 +441,16 @@ TestLog2
             // Arrange
             string subDirection = "SendMessageToUser";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -452,12 +474,16 @@ TestLog2
             // Arrange
             string subDirection = "SendMessagesToActiveUsers";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -477,12 +503,16 @@ TestLog2
             // Arrange
             string subDirection = "SendMessagesToAllUsers";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -502,12 +532,16 @@ TestLog2
             // Arrange
             string subDirection = "ChangeUserState";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -531,12 +565,16 @@ TestLog2
             // Arrange
             string subDirection = "DeleteUser";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools,TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -562,12 +600,16 @@ TestLog2
             // Arrange
             string subDirection = "ShowStartConfiguration";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools() 
+            { 
+                CallbackQueryParser = callbackQueryParser, 
+                HandlerResult = commandHandlerTools.HandlerResult 
+            };
             
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -597,14 +639,7 @@ TestLog2
     ""NotifyOwnersAboutCriticalErrors"": false,
     ""NotifyOwnersAboutRuntimeErrors"": false
   },
-  ""LogInfo"": {
-    ""MainRuleLog"": {
-      ""DBLogLevels"": [],
-      ""ConsoleLogLevels"": []
-    },
-    ""CustomRulesLog"": []
-  },
-  ""AboutBotText"": """"
+  ""AboutBotText"": null
 }
 ======================
 
@@ -621,12 +656,16 @@ TestLog2
             // Arrange
             string subDirection = "ChangeLimitsMods";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult,
+            };
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
@@ -652,14 +691,18 @@ TestLog2
             // Arrange
             string subDirection = "DisableBot";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            AdminCH adminCH = new AdminCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult,
+            };
 
             commandHandlerTools.HandlerResult.IsNeedStopBot.Should().BeFalse();
 
             // Act
-            await adminCH.Process(TestContext.Current.CancellationToken);
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);

@@ -1,22 +1,40 @@
-using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.Abstraction;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Core.Handlers.Abstraction;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
+using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 
 namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler
 {
     internal abstract class CallBackCH : CommandHandler
     {
-        protected readonly CallbackQueryParser callbackQueryParser;
-        internal CallBackCH(CommandHandlerTools commandHandlerTools, CallbackQueryParser callbackQueryParser) : base(commandHandlerTools)
+        internal CallBackCH() 
+            : base()
+        { }
+
+        internal override async Task Process(AuthorizedHandlerResult handlerResult, CancellationToken cancellationToken)
         {
-            this.callbackQueryParser = callbackQueryParser;
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser(handlerResult.ShortUpdateInfo.Data);
+
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = handlerResult,
+            };
+
+            await Process(callBackCHTools, cancellationToken);
         }
 
-        protected void CheckInformationSet(IInformationSet informationSet)
+        internal override async Task Process(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
+        {
+            commandHandlerTools.HandlerResult.IsNeedSendResponse = true;
+            commandHandlerTools.HandlerResult.InformationSet = await GetInformationSet(commandHandlerTools, cancellationToken);
+        }
+
+        protected void CheckInformationSet(IInformationSet informationSet, int direction, string subDirection)
         {
             if (informationSet == null)
-                throw new InvalidOperationException($"Операция '{callbackQueryParser.Direction}|{callbackQueryParser.SubDirection}' вернула пустой {nameof(informationSet)}");
+                throw new InvalidOperationException($"Операция '{direction}|{subDirection}' вернула пустой {nameof(informationSet)}");
         }
     }
 }

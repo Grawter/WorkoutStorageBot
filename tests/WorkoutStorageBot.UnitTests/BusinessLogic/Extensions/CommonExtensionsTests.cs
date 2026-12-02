@@ -88,5 +88,61 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Extensions
             // Assert
             result.Should().Be(expected);
         }
+
+        [Fact]
+        public void GetValueWithCensor_WithEmptyString_ShouldReturnFullyCensorString()
+        {
+            // Arrange
+            string input = string.Empty;
+            string expected = "******";
+
+            // Act
+            string result = input.GetValueWithCensor(3);
+
+            // Assert
+            result.Should().Be(expected);
+        }
+
+        [Fact]
+        public void GetValueWithCensor_ShouldReturnStringWithCensor()
+        {
+            // Arrange
+            string input = "abcdefg";
+            string expected = "****efg";
+
+            // Act
+            string result = input.GetValueWithCensor(3);
+
+            // Assert
+            result.Should().Be(expected);
+        }
+
+        [Fact]
+        public void RemoveTags_WithEmptyString_ShouldReturnEmptyString()
+        {
+            // Arrange
+            string input = string.Empty;
+            string expected = string.Empty;
+
+            // Act
+            string result = input.RemoveTags();
+
+            // Assert
+            result.Should().Be(expected);
+        }
+
+        [Fact]
+        public void RemoveTags_ShouldReturnStringWithoutTagText()
+        {
+            // Arrange
+            string input = "a<bc>d<ef>g<>";
+            string expected = "adg";
+
+            // Act
+            string result = input.RemoveTags();
+
+            // Assert
+            result.Should().Be(expected);
+        }
     }
 }

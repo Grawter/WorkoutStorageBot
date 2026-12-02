@@ -1,18 +1,24 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 using Telegram.Bot.Types;
-using WorkoutStorageBot.Core.Repositories.Abstraction;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Repositories
 {
-    internal class UserInformationRepository : CoreRepository
+    internal class UserInformationRepository
     {
-        internal UserInformationRepository(EntityContext db) : base(db, nameof(UserInformationRepository))
-        { }
+        private readonly ILogger logger;
+        private readonly EntityContext db;
 
-        protected async Task ChangeBlackListByUser(UserInformation user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
+        public UserInformationRepository(ILogger<UserInformationRepository> logger, EntityContext db)
+        {
+            this.logger = logger;
+            this.db = db;
+        }
+
+        internal async Task ChangeBlackListByUser(UserInformation user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
         {
             user.BlackList = !user.BlackList;
 
@@ -20,9 +26,11 @@ namespace WorkoutStorageBot.BusinessLogic.Repositories
 
             if (isNeedSaveChanges)
                 await db.SaveChangesAsync(cancellationToken);
+
+            logger.LogWarning($"Режим чёрного списка для пользователя {user.Id} ({user.Username}-{user.UserId}) установлен в: {user.BlackList}");
         }
 
-        protected async Task ChangeWhiteListByUser(UserInformation user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
+        internal async Task ChangeWhiteListByUser(UserInformation user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
         {
             user.WhiteList = !user.WhiteList;
 
@@ -30,14 +38,18 @@ namespace WorkoutStorageBot.BusinessLogic.Repositories
 
             if (isNeedSaveChanges)
                 await db.SaveChangesAsync(cancellationToken);
+
+            logger.LogWarning($"Режим белого списка для пользователя {user.Id} ({user.Username}-{user.UserId}) установлен в: {user.WhiteList}");
         }
 
-        protected async Task DeleteAccount(UserInformation user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
+        internal async Task DeleteAccount(UserInformation user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
         {
             db.UsersInformation.Remove(user);
 
             if (isNeedSaveChanges)
                 await db.SaveChangesAsync(cancellationToken);
+
+            logger.LogWarning($"Пользователь {user.Id} ({user.Username}-{user.UserId}) удалён");
         }
 
         internal async Task<UserInformation?> GetUserInformationWithoutTracking(string userName, CancellationToken cancellationToken)
@@ -75,7 +87,7 @@ namespace WorkoutStorageBot.BusinessLogic.Repositories
                                             .FirstOrDefaultAsync(cancellationToken);
         }
 
-        protected async Task<UserInformation> TryCreateNewUserInformation(User user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
+        internal async Task<UserInformation> CreateNewUserInformation(User user, CancellationToken cancellationToken, bool isNeedSaveChanges = true)
         {
             UserInformation newUser = new UserInformation
             {
@@ -90,6 +102,8 @@ namespace WorkoutStorageBot.BusinessLogic.Repositories
 
             if (isNeedSaveChanges)
                 await db.SaveChangesAsync(cancellationToken);
+
+            logger.LogWarning($"Создан новый пользователь {newUser.Id} ({newUser.Username}-{newUser.UserId})");
 
             return newUser;
         }

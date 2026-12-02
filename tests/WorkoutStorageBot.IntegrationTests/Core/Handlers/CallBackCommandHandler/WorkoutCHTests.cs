@@ -1,24 +1,17 @@
 ﻿using FluentAssertions;
 using FluentAssertions.Specialized;
-using Microsoft.Extensions.Logging;
-using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
 using WorkoutStorageBot.Core.Extensions;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
-using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
@@ -33,15 +26,11 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
         private readonly EntityContext entityContext;
 
-        private readonly Mock<IContextKeeper> contextKeeperMock;
-
-        private readonly Mock<IBotResponseSender> botResponseSenderMock;
-
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
-
-        private readonly Mock<ILogger> loggerMock;
-
         private readonly CommandHandlerTools commandHandlerTools;
+
+        private readonly int direction;
+
+        private readonly WorkoutCH workoutCH;
 
         private UserContext CurrentUserContext => commandHandlerTools.HandlerResult.CurrentUserContext;
         private IInformationSet InformationSet => commandHandlerTools.HandlerResult.InformationSet.ThrowIfNull();
@@ -56,22 +45,6 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                                    .WithExercise()
                                    .Build();
 
-            contextKeeperMock = new();
-            botResponseSenderMock = new();
-            customLoggerFactoryMock = new();
-            loggerMock = new();
-
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
-
-            CoreTools coreTools = new CoreTools()
-            {
-                ConfigurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" } },
-                Db = entityContext,
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
-            };
-
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
             UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
@@ -81,15 +54,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             commandHandlerTools = new CommandHandlerTools()
             {
-                CoreTools = coreTools,
                 HandlerResult = new UpdateHandlerResult()
                 {
                     CurrentUserContext = userContext,
                     Update = update,
                     ShortUpdateInfo = new ShortUpdateInfo(update, new User(), 1, "...", UpdateType.CallbackQuery, true)
                 },
-                RepositoriesStore = new RepositoriesStore(entityContext),
             };
+
+            direction = 1;
+
+            workoutCH = new WorkoutCH(entityContext);
         }
 
         [Fact]
@@ -98,12 +73,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "Workout";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -130,9 +109,14 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "LastResults";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
+
             ResultExercise addedResultExercise = new ResultExercise() { DateTime = new DateTime(2020, 10, 9), Count = 1, ExerciseId = builder.TestExercise.Id };
 
             if (withResultExercise)
@@ -146,7 +130,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await commonCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -155,7 +139,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await commonCH.Process(TestContext.Current.CancellationToken);
+                await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -237,14 +221,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "StartFindResultsByDate";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             if (domainType == "Other")
             {
                 // Act
-                Func<Task> func = async () => await commonCH.Process(TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
@@ -253,7 +241,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             else
             {
                 // Act
-                await commonCH.Process(TestContext.Current.CancellationToken);
+                await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
                 // Assert
                 CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -297,9 +285,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "FindResultsByDate";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|{domainType}|{date}|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|{date}|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
 
@@ -309,7 +301,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             await entityContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -381,12 +373,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "StartExerciseTimer";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.ExerciseTimer.Should().BeAfter(DateTime.MinValue);
@@ -410,14 +406,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "StopExerciseTimer";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -445,14 +445,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ShowExerciseTimer";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -477,15 +481,19 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "ResetResultsExercise";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();
@@ -513,16 +521,20 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             // Arrange
             string subDirection = "SaveResultsExercise";
 
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"Direction|{subDirection}|DomainType|CallBackId");
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
-            WorkoutCH commonCH = new WorkoutCH(commandHandlerTools, callbackQueryParser);
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                CallbackQueryParser = callbackQueryParser,
+            };
 
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestDay.ToDTODay());
             CurrentUserContext.DataManager.SetCurrentDomain(builder.TestExercise.ToDTOExercise());
             CurrentUserContext.DataManager.AddTempResultsExercise([new DTOResultExercise() { Count = 1, DateTime = DateTime.Now, ExerciseId = builder.TestExercise.Id }]);
 
             // Act
-            await commonCH.Process(TestContext.Current.CancellationToken);
+            await workoutCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
             // Assert
             CurrentUserContext.DataManager.CurrentCycle.Should().NotBeNull();

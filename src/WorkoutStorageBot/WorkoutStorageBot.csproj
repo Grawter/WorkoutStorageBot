@@ -9,15 +9,19 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Application\StartConfiguration\appsettings.json" />
-    <None Remove="Application\StartConfiguration\TemplateAppSettings.json" />
+    <None Remove="Application\Settings\appsettings.json" />
+    <None Remove="Application\Settings\nlog.config" />
+    <None Remove="Application\Settings\TemplateAppSettings.json" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Application\StartConfiguration\appsettings.json">
+    <Content Include="Application\Settings\appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="Application\StartConfiguration\TemplateAppSettings.json">
+    <Content Include="Application\Settings\nlog.config">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Application\Settings\TemplateAppSettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
@@ -25,9 +29,13 @@
   <ItemGroup>
     <PackageReference Include="EPPlus" Version="7.7.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
     <PackageReference Include="Microsoft.IO.RecyclableMemoryStream" Version="4.0.1" />
-    <PackageReference Include="Telegram.Bot" Version="22.10.3.3" />
+    <PackageReference Include="NLog.Database" Version="6.2.2" />
+    <PackageReference Include="NLog.Extensions.Hosting" Version="6.2.2" />
+    <PackageReference Include="NLog.Extensions.Logging" Version="6.2.2" />
+    <PackageReference Include="Telegram.Bot" Version="22.10.4" />
   </ItemGroup>
 
   <ItemGroup>

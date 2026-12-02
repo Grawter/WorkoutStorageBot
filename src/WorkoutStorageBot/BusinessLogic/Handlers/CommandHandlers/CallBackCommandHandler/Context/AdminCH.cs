@@ -3,6 +3,9 @@ using Microsoft.Extensions.Logging;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Telegram.Bot.Types.Enums;
+using WorkoutStorageBot.Application.Configuration;
+using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
@@ -10,7 +13,7 @@ using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic;
 using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 using WorkoutStorageModels.Entities.Core.Logging;
 
@@ -18,54 +21,68 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 {
     internal class AdminCH : CallBackCH
     {
-        private static IReadOnlyDictionary<string, Func<AdminCH, CancellationToken, Task<IInformationSet>>> commandMap
-            = new Dictionary<string, Func<AdminCH, CancellationToken, Task<IInformationSet>>>
+        private static IReadOnlyDictionary<string, Func<AdminCH, CallBackCHTools, CancellationToken, Task<IInformationSet>>> commandMap
+            = new Dictionary<string, Func<AdminCH, CallBackCHTools, CancellationToken, Task<IInformationSet>>>
             {
-                { "Admin", (x, y) => Task.FromResult(x.AdminCommand()) },
-                { "Logs", (x, y) => Task.FromResult(x.LogsCommand()) },
-                { "ShowLastLog", (x, y) => x.ShowLastLogCommand(y) },
-                { "ShowLastExceptionLogs", (x, y) => x.ShowLastExceptionLogsCommand(y) },
-                { "FindLogByID", (x, y) => Task.FromResult(x.FindLogByIDCommand(isEventID: false)) },
-                { "FindLogByEventID", (x, y) => Task.FromResult(x.FindLogByIDCommand(isEventID: true)) },
-                { "AdminUsers", (x, y) => Task.FromResult(x.AdminUsersCommand()) },
-                { "ShowCountActiveSessions", (x, y) => Task.FromResult(x.ShowCountActiveSessionsCommand()) },
-                { "SendMessageToUser", (x, y) => Task.FromResult(x.SendMessageToUsersCommand(mode: 1)) },
-                { "SendMessagesToActiveUsers", (x, y) => Task.FromResult(x.SendMessageToUsersCommand(mode: 2)) },
-                { "SendMessagesToAllUsers", (x, y) => Task.FromResult(x.SendMessageToUsersCommand(mode: 3)) },
-                { "ChangeUserState", (x, y) => Task.FromResult(x.ChangeUserStateCommand()) },
-                { "DeleteUser", (x, y) => Task.FromResult(x.DeleteUserCommand()) },
-                { "ShowStartConfiguration", (x, y) => Task.FromResult(x.ShowStartConfigurationCommand()) },
-                { "ChangeLimitsMods", (x, y) => Task.FromResult(x.ChangeLimitsModsCommand()) },
-                { "ChangeWhiteListMode", (x, y) => Task.FromResult(x.ChangeWhiteListModeCommand()) },
-                { "DisableBot", (x, y) => Task.FromResult(x.DisableBotCommand()) },
+                { "Admin", (x, y, z) => Task.FromResult(x.AdminCommand()) },
+                { "Logs", (x, y, z) => Task.FromResult(x.LogsCommand()) },
+                { "ShowLastLog", (x, y, z) => x.ShowLastLogCommand(z) },
+                { "ShowLastExceptionLogs", (x, y, z) => x.ShowLastExceptionLogsCommand(z) },
+                { "FindLogByID", (x, y, z) => Task.FromResult(x.FindLogByIDCommand(y, isEventID: false)) },
+                { "FindLogByEventID", (x, y, z) => Task.FromResult(x.FindLogByIDCommand(y, isEventID: true)) },
+                { "AdminUsers", (x, y, z) => Task.FromResult(x.AdminUsersCommand()) },
+                { "ShowCountActiveSessions", (x, y, z) => Task.FromResult(x.ShowCountActiveSessionsCommand()) },
+                { "SendMessageToUser", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 1)) },
+                { "SendMessagesToActiveUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 2)) },
+                { "SendMessagesToAllUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 3)) },
+                { "ChangeUserState", (x, y, z) => Task.FromResult(x.ChangeUserStateCommand(y)) },
+                { "DeleteUser", (x, y, z) => Task.FromResult(x.DeleteUserCommand(y)) },
+                { "ShowStartConfiguration", (x, y, z) => Task.FromResult(x.ShowStartConfigurationCommand(y)) },
+                { "ChangeLimitsMods", (x, y, z) => Task.FromResult(x.ChangeLimitsModsCommand(y)) },
+                { "ChangeWhiteListMode", (x, y, z) => Task.FromResult(x.ChangeWhiteListModeCommand()) },
+                { "DisableBot", (x, y, z) => Task.FromResult(x.DisableBotCommand(y)) },
             };
 
-        private AdminWrapper AdminWrapper { get; }
+        private ILogger Logger { get; }
         private LogsRepository LogsRepository { get; }
+        private IContextKeeper ContextKeeper { get; }
+        private ConfigurationManager ConfigurationManager { get; }
 
-        internal AdminCH(CommandHandlerTools commandHandlerTools, CallbackQueryParser callbackQueryParser) : base(commandHandlerTools, callbackQueryParser)
+        public AdminCH(ILogger<AdminCH> logger, 
+                       LogsRepository logsRepository,
+                       IContextKeeper contextKeeper,
+                       ConfigurationManager configurationManager
+                       ) 
+            : base()
         {
-            AdminWrapper = this.RepositoriesHub.InitRepository(x => new AdminWrapper(x, this.GetConfigurationData(), this.CreateLogger<AdminWrapper>()));
-            LogsRepository = this.RepositoriesHub.GetRequiredRepository<LogsRepository>();
+            this.Logger = logger;
+            this.LogsRepository = logsRepository;
+            this.ContextKeeper = contextKeeper;
+            this.ConfigurationManager = configurationManager;
         }
 
-        protected override async Task<IInformationSet> GetInformationSet(CancellationToken cancellationToken)
+        protected override async Task<IInformationSet> GetInformationSet(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
         {
-            if (AccessDenied(out IInformationSet? informationSet))
+            CallBackCHTools callBackCHTools = (CallBackCHTools)commandHandlerTools;
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            if (AccessDenied(currentUserContext, out IInformationSet ? informationSet))
                 return informationSet;
 
-            Func<AdminCH, CancellationToken, Task<IInformationSet>> selectedCommand = GetSelectedCommand();
+            CallbackQueryParser callbackQueryParser = callBackCHTools.CallbackQueryParser;
 
-            informationSet = await selectedCommand(this, cancellationToken);
+            Func<AdminCH, CallBackCHTools, CancellationToken, Task<IInformationSet>> selectedCommand = GetSelectedCommand(callbackQueryParser.SubDirection);
 
-            CheckInformationSet(informationSet);
+            informationSet = await selectedCommand(this, callBackCHTools, cancellationToken);
+
+            CheckInformationSet(informationSet, callbackQueryParser.Direction, callbackQueryParser.SubDirection);
 
             return informationSet;
         }
 
-        protected Func<AdminCH, CancellationToken, Task<IInformationSet>> GetSelectedCommand()
-            => commandMap.GetValueOrDefault(callbackQueryParser.SubDirection)
-                ?? throw new NotImplementedException($"Неожиданный callbackQueryParser.SubDirection: {callbackQueryParser.SubDirection}");
+        protected Func<AdminCH, CallBackCHTools, CancellationToken, Task<IInformationSet>> GetSelectedCommand(string subDirection)
+            => commandMap.GetValueOrDefault(subDirection)
+                ?? throw new NotImplementedException($"Неожиданный callbackQueryParser.SubDirection: {subDirection}");
 
         private IInformationSet AdminCommand()
         {
@@ -92,7 +109,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.AdminLogs, ButtonsSet.Admin);
 
-            Log? lastLog = await LogsRepository.GetLastLogs(1).FirstOrDefaultAsync(cancellationToken);
+            Log? lastLog = await this.LogsRepository.GetLastLogs(1).FirstOrDefaultAsync(cancellationToken);
 
             if (lastLog == null)
                 responseTextBuilder = new ResponseTextBuilder("Логов не найдено", "Выберите интересующее действие с логами");
@@ -110,8 +127,8 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
         private async Task<IInformationSet> ShowLastExceptionLogsCommand(CancellationToken cancellationToken)
         {
-            Log? lastErrorLog = await LogsRepository.GetLastLogs(LogLevel.Error.ToString(), 1).FirstOrDefaultAsync(cancellationToken);
-            Log? lastCriticalLog = await LogsRepository.GetLastLogs(LogLevel.Critical.ToString(), 1).FirstOrDefaultAsync(cancellationToken);
+            Log? lastErrorLog = await this.LogsRepository.GetLastLogs(LogLevel.Error.ToString(), 1).FirstOrDefaultAsync(cancellationToken);
+            Log? lastCriticalLog = await this.LogsRepository.GetLastLogs(LogLevel.Critical.ToString(), 1).FirstOrDefaultAsync(cancellationToken);
 
             List<Log?> exceptionLogs = new List<Log?>() { lastErrorLog, lastCriticalLog };
 
@@ -143,13 +160,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet FindLogByIDCommand(bool isEventID)
+        private IInformationSet FindLogByIDCommand(CallBackCHTools callBackCHTools, bool isEventID)
         {
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
             string identifierType = isEventID
                              ? "eventId"
                              : "Id";
 
-            this.CurrentUserContext.Navigation.SetMessageNavigationTarget(isEventID
+            currentUserContext.Navigation.SetMessageNavigationTarget(isEventID
                                                                             ? MessageNavigationTarget.FindLogByEventID
                                                                             : MessageNavigationTarget.FindLogByID);
 
@@ -185,8 +204,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet SendMessageToUsersCommand(int mode)
+        private IInformationSet SendMessageToUsersCommand(CallBackCHTools callBackCHTools, int mode)
         {
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
             ResponseTextBuilder responseTextBuilder;
 
             MessageNavigationTarget messageNavigationTarget;
@@ -212,7 +233,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                     throw new NotImplementedException($"Неожиданный тип отправки сообщения из админки: {mode}");
             }
 
-            this.CurrentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            currentUserContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
 
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
 
@@ -221,9 +242,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ChangeUserStateCommand()
+        private IInformationSet ChangeUserStateCommand(CallBackCHTools callBackCHTools)
         {
-            this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.ChangeUserState);
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.ChangeUserState);
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Изменение black/white list у пользователя:", $"Введите [UserID/@TestUser] [bl/wl]");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
@@ -233,9 +256,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet DeleteUserCommand()
+        private IInformationSet DeleteUserCommand(CallBackCHTools callBackCHTools)
         {
-            this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.DeleteUser);
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.DeleteUser);
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Удаление пользователя:", "Внимание, пользователь будет удалён без возможности восстановления!".AddBold(), $"Введите [UserID/@TestUser]");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
@@ -245,10 +270,14 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ShowStartConfigurationCommand()
+        private IInformationSet ShowStartConfigurationCommand(CommandHandlerTools commandHandlerTools)
         {
+            string serializedConfigurationData = this.ConfigurationManager.GetSerializedConfigurationData().RemoveTags();
+
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder(@$"Текущая настройка:
-{AdminWrapper.GetSafeConfigurationData()}", "Выберите интересующее действие");
+{serializedConfigurationData}", "Выберите интересующее действие");
+
+
 
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 
@@ -257,14 +286,14 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ChangeLimitsModsCommand()
+        private IInformationSet ChangeLimitsModsCommand(CallBackCHTools callBackCHTools)
         {
-            ILogger logger = this.CreateLogger<AdminCH>();
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
 
-            this.CurrentUserContext.LimitsManager.ChangeLimitsMode(logger);
+            currentUserContext.LimitsManager.ChangeLimitsMode(this.Logger);
 
             ResponseTextBuilder responseTextBuilder =
-                new ResponseTextBuilder($"Режим использования лимитов переключён в: {this.CurrentUserContext.LimitsManager.IsEnableLimit.ToString().AddBold()}",
+                new ResponseTextBuilder($"Режим использования лимитов переключён в: {currentUserContext.LimitsManager.IsEnableLimit.ToString().AddBold()}",
                 "Выберите интересующее действие");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 
@@ -275,9 +304,9 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
         private IInformationSet ChangeWhiteListModeCommand()
         {
-            AdminWrapper.ChangeWhiteListMode();
+            this.ConfigurationManager.WhiteListIsEnable = !this.ConfigurationManager.WhiteListIsEnable;
 
-            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Белый список включён: {AdminWrapper.WhiteListIsEnable.ToString().AddBold()}",
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Белый список включён: {this.ConfigurationManager.WhiteListIsEnable.ToString().AddBold()}",
                 "Выберите интересующее действие");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 
@@ -286,20 +315,20 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet DisableBotCommand()
+        private IInformationSet DisableBotCommand(CallBackCHTools callBackCHTools)
         {
             IInformationSet informationSet = new MessageInformationSet("Бот отключён");
 
-            this.HandlerResult.IsNeedStopBot = true;
+            callBackCHTools.HandlerResult.IsNeedStopBot = true;
 
             return informationSet;
         }
 
-        private bool AccessDenied([NotNullWhen(true)] out IInformationSet? informationSet)
+        private bool AccessDenied(UserContext currentUserContext, [NotNullWhen(true)] out IInformationSet? informationSet)
         {
             informationSet = null;
 
-            if (!this.CurrentUserContext.IsAdmin())
+            if (!currentUserContext.IsAdmin())
             {
                 informationSet = SharedCommonLogicHelper.GetAccessDeniedMessageInformationSet();
 

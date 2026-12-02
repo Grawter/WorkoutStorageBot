@@ -2,7 +2,7 @@
 {
     internal class CommonConsts
     {
-        public class DomainsAndEntities
+        internal class DomainsAndEntities
         {
             internal const string Account = "Account";
             internal const string Cycles = "Cycles";
@@ -14,13 +14,13 @@
             internal const string ResultsExercise = "ResultsExercise";
         }
 
-        public class Buttons
+        internal class Buttons
         {
             internal const int MaxHorizontalButtonsCount = 3;
             internal const int MaxVerticalButtonsCount = 15;
         }
 
-        public class EventNames
+        internal class EventNames
         {
             internal const string StartingBot = "StartingBot";
             internal const string NotSupportedUpdateType = "NotSupportedUpdateType";
@@ -29,7 +29,7 @@
             internal const string Critical = "CRITICAL";
         }
 
-        public class Common
+        internal class Common
         {
             internal const string DateTimeFormatDateFirst = "dd.MM.yyyy HH:mm:ss";
 
@@ -40,7 +40,7 @@
             internal const string TimeFormatTimeSpan = @"hh\:mm\:ss";
         }
 
-        public class Exercise
+        internal class Exercise
         {
             internal const string FindResultsByDateFormat = @"Допустимый формат:
 <b>13.12</b>
@@ -72,7 +72,7 @@
 
         }
 
-        public class ResultExercise
+        internal class ResultExercise
         {
             internal const string InputFormatExerciseResultCount = @"Формат общего ввода: [кол-во повторений].
 Пример единичного ввода: 25

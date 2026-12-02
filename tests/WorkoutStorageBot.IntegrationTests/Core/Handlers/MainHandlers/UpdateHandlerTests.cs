@@ -9,14 +9,15 @@ using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
+using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
+using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
+using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Helpers.Updates;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
+using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.UnitTests.Helpers;
@@ -33,18 +34,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
-
-        private readonly Mock<ILogger> loggerMock;
-
         public UpdateHandlerTests()
         {
             contextKeeperMock = new();
             botResponseSenderMock = new();
-            customLoggerFactoryMock = new();
-            loggerMock = new();
-
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
         }
     
         [Theory]
@@ -69,16 +62,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             string firstName = "TestFirstName";
             string userName = "TestUsername";
 
-            UserContext localUserContext = GetUserContext();
+            UserContext userContext = GetUserContext();
 
-            Update update = GetUpdate(userID, firstName, userName, updateType, subUpdateType, checkingComplianceCallBackId, localUserContext.CallBackId);
+            Update update = GetUpdate(userID, firstName, userName, updateType, subUpdateType, checkingComplianceCallBackId, userContext.CallBackId);
 
             ShortUpdateInfo updateInfo = (ShortUpdateInfo)UpdatesHelper.GetUpdateInfo(update);
 
             UpdateHandlerResult startHandlerResult = new UpdateHandlerResult()
             {
                 Update = update,
-                CurrentUserContext = localUserContext,
+                CurrentUserContext = userContext,
                 ShortUpdateInfo = updateInfo,
             };
 
@@ -182,22 +175,30 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
         {
             entityContext.Should().NotBeNull();
 
+            Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
+            Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock = new();
+            Mock<ILogger<PrimaryUpdateHandler>> primaryUpdateHandlerLoggerMock = new();
+            Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
+
             ConfigurationData configurationData = new ConfigurationData()
             {
                 DB = new DbSettings() { Database = "test" },
                 Bot = new BotSettings() { Token = "1" }
             };
 
-            CoreTools coreTools = new CoreTools()
-            {
-                ConfigurationData = configurationData,
-                Db = entityContext ?? throw new InvalidOperationException($"entityContext was not initialized"),
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
-            };
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
+            AccessChecker accessChecker = new AccessChecker(configurationManager);
 
-            UpdateHandler updateHandler = new UpdateHandler(coreTools, new RepositoriesStore(entityContext));
+            UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
+            LogsRepository logsRepository = new LogsRepository(entityContext);
+
+            CommonCH commonCH = new CommonCH();
+            WorkoutCH workoutCH = new WorkoutCH(entityContext);
+            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, userInformationRepository);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, configurationManager);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object);
+
+            UpdateHandler updateHandler = new UpdateHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH);
 
             return updateHandler;
         }
@@ -273,11 +274,11 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
         {
             entityContext.Should().NotBeNull();
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
-            localUserContext.GenerateNewCallBackId();
+            DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
+            userContext.GenerateNewCallBackId();
             
-            return localUserContext;
+            return userContext;
         }
 
         public void Dispose()

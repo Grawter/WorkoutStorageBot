@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.BusinessLogic.Consts;
+using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -10,8 +11,10 @@ using WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic;
 using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Core.Helpers;
+using WorkoutStorageBot.Core.Sender;
+using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 using WorkoutStorageBot.Model.Interfaces;
 using WorkoutStorageModels.Entities.BusinessLogic;
@@ -21,64 +24,88 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 {
     internal class TextMessageCH : MessageCH
     {
-        private static IReadOnlyDictionary<MessageNavigationTarget, Func<TextMessageCH, CancellationToken, Task<IInformationSet>>> commandMap
-           = new Dictionary<MessageNavigationTarget, Func<TextMessageCH, CancellationToken, Task<IInformationSet>>>
+        private static IReadOnlyDictionary<MessageNavigationTarget, Func<TextMessageCH, TextMessageCHTools, CancellationToken, Task<IInformationSet>>> commandMap
+           = new Dictionary<MessageNavigationTarget, Func<TextMessageCH, TextMessageCHTools, CancellationToken, Task<IInformationSet>>>
            {
-               { MessageNavigationTarget.Default, (x, y) => Task.FromResult(x.DefaultCommand()) },
-               { MessageNavigationTarget.AddCycle, (x, y)  => x.AddCycleCommand(y) },
-               { MessageNavigationTarget.AddDays, (x, y)  => x.AddDaysCommand(y) },
-               { MessageNavigationTarget.AddExercises, (x, y)  => Task.FromResult(x.AddExercisesCommand()) },
-               { MessageNavigationTarget.AddResultForExercise, (x, y)  => Task.FromResult(x.AddResultForExerciseCommand()) },
-               { MessageNavigationTarget.AddCommentForExerciseTimer, (x, y)  => x.AddCommentForExerciseTimerCommand(y) },
-               { MessageNavigationTarget.ChangeNameCycle, (x, y)  => x.ChangeNameCommand(domainType: DomainType.Cycle, y) },
-               { MessageNavigationTarget.ChangeNameDay, (x, y)  => x.ChangeNameCommand(domainType: DomainType.Day, y) },
-               { MessageNavigationTarget.ChangeNameExercise, (x, y)  => x.ChangeNameCommand(domainType: DomainType.Exercise, y) },
-               { MessageNavigationTarget.FindResultsByDate, (x, y)  => x.FindResultsByDateCommand(isNeedFindByCurrentDay: false, y) },
-               { MessageNavigationTarget.FindResultsByDateInDay, (x, y)  => x.FindResultsByDateCommand(isNeedFindByCurrentDay: true, y) },
-               { MessageNavigationTarget.FindLogByID, (x, y)  => x.FindLogByIDCommand(isEventID: false, y) },
-               { MessageNavigationTarget.FindLogByEventID, (x, y)  => x.FindLogByIDCommand(isEventID: true, y) },
-               { MessageNavigationTarget.SendMessageToUser, (x, y)  => x.SendMessageToUserCommand(y) },
-               { MessageNavigationTarget.SendMessagesToActiveUsers, (x, y)  => x.MassiveSendMessagesToUsersCommand(isNeedFromDB: false, y) },
-               { MessageNavigationTarget.SendMessagesToAllUsers, (x, y)  => x.MassiveSendMessagesToUsersCommand(isNeedFromDB: true, y) },
-               { MessageNavigationTarget.ChangeUserState, (x, y)  => x.ChangeUserStateCommand(y) },
-               { MessageNavigationTarget.DeleteUser, (x, y)  => x.DeleteUserCommand(y) },
-               { MessageNavigationTarget.DeleteResultsExercise, (x, y)  => x.DeleteResultsExerciseCommand(y) },
+               { MessageNavigationTarget.Default, (x, y, z) => Task.FromResult(x.DefaultCommand(y)) },
+               { MessageNavigationTarget.AddCycle, (x, y, z)  => x.AddCycleCommand(y, z) },
+               { MessageNavigationTarget.AddDays, (x, y, z)  => x.AddDaysCommand(y, z) },
+               { MessageNavigationTarget.AddExercises, (x, y, z)  => Task.FromResult(x.AddExercisesCommand(y)) },
+               { MessageNavigationTarget.AddResultForExercise, (x, y, z)  => Task.FromResult(x.AddResultForExerciseCommand(y)) },
+               { MessageNavigationTarget.AddCommentForExerciseTimer, (x, y, z)  => x.AddCommentForExerciseTimerCommand(y, z) },
+               { MessageNavigationTarget.ChangeNameCycle, (x, y, z)  => x.ChangeNameCommand(y, domainType: DomainType.Cycle, z) },
+               { MessageNavigationTarget.ChangeNameDay, (x, y, z)  => x.ChangeNameCommand(y, domainType: DomainType.Day, z) },
+               { MessageNavigationTarget.ChangeNameExercise, (x, y, z)  => x.ChangeNameCommand(y, domainType: DomainType.Exercise, z) },
+               { MessageNavigationTarget.FindResultsByDate, (x, y, z)  => x.FindResultsByDateCommand(y, isNeedFindByCurrentDay: false, z) },
+               { MessageNavigationTarget.FindResultsByDateInDay, (x, y, z)  => x.FindResultsByDateCommand(y, isNeedFindByCurrentDay: true, z) },
+               { MessageNavigationTarget.FindLogByID, (x, y, z)  => x.FindLogByIDCommand(y, isEventID: false, z) },
+               { MessageNavigationTarget.FindLogByEventID, (x, y, z)  => x.FindLogByIDCommand(y, isEventID: true, z) },
+               { MessageNavigationTarget.SendMessageToUser, (x, y, z)  => x.SendMessageToUserCommand(y, z) },
+               { MessageNavigationTarget.SendMessagesToActiveUsers, (x, y, z)  => x.MassiveSendMessagesToUsersCommand(y, isNeedFromDB: false, z) },
+               { MessageNavigationTarget.SendMessagesToAllUsers, (x, y, z)  => x.MassiveSendMessagesToUsersCommand(y, isNeedFromDB: true, z) },
+               { MessageNavigationTarget.ChangeUserState, (x, y, z)  => x.ChangeUserStateCommand(y, z) },
+               { MessageNavigationTarget.DeleteUser, (x, y, z)  => x.DeleteUserCommand(y, z) },
+               { MessageNavigationTarget.DeleteResultsExercise, (x, y, z)  => x.DeleteResultsExerciseCommand(y, z) },
            };
 
-        internal TextMessageCH(CommandHandlerTools commandHandlerTools, MessageTextBuilder requestTextBuilder) : base(commandHandlerTools, requestTextBuilder)
-        { }
+        private EntityContext Db { get; }
+        private LogsRepository LogsRepository { get; }
+        private UserInformationRepository UserInformationRepository { get; }
+        private IBotResponseSender BotResponseSender { get; }
+        private IContextKeeper ContextKeeper { get; }
 
-        protected override async Task<IInformationSet> GetInformationSet(CancellationToken cancellationToken)
+        public TextMessageCH(EntityContext entityContext,
+                               LogsRepository logsRepository,
+                               UserInformationRepository userInformationRepository,
+                               IBotResponseSender botResponseSender,
+                               IContextKeeper contextKeeper
+                               ) 
+            : base()
         {
-            Func<TextMessageCH, CancellationToken, Task<IInformationSet>> selectedCommand = GetSelectedCommand();
+            this.Db = entityContext;
+            this.LogsRepository = logsRepository;
+            this.UserInformationRepository = userInformationRepository;
+            this.BotResponseSender = botResponseSender;
+            this.ContextKeeper = contextKeeper;
+        }
 
-            IInformationSet informationSet = await selectedCommand(this, cancellationToken);
+        protected override async Task<IInformationSet> GetInformationSet(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
+        {
+            TextMessageCHTools textMessageCHTools = (TextMessageCHTools)commandHandlerTools;
+            MessageNavigationTarget messageNavigationTarget = textMessageCHTools.HandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget;
 
-            CheckInformationSet(informationSet);
+            Func<TextMessageCH, TextMessageCHTools, CancellationToken, Task<IInformationSet>> selectedCommand = GetSelectedCommand(messageNavigationTarget);
+
+            IInformationSet informationSet = await selectedCommand(this, textMessageCHTools, cancellationToken);
+
+            CheckInformationSet(informationSet, messageNavigationTarget);
 
             return informationSet;
         }
 
-        protected Func<TextMessageCH, CancellationToken, Task<IInformationSet>> GetSelectedCommand()
-            => commandMap.GetValueOrDefault(this.CurrentUserContext.Navigation.MessageNavigationTarget) 
-            ?? throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.MessageNavigationTarget: {this.CurrentUserContext.Navigation.MessageNavigationTarget}");
-        
-        private IInformationSet DefaultCommand()
+        protected Func<TextMessageCH, TextMessageCHTools, CancellationToken, Task<IInformationSet>> GetSelectedCommand(MessageNavigationTarget messageNavigationTarget)
+            => commandMap.GetValueOrDefault(messageNavigationTarget) 
+            ?? throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.MessageNavigationTarget: {messageNavigationTarget}");
+
+        private IInformationSet DefaultCommand(TextMessageCHTools textMessageCHTools)
         {
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
 
-            switch (requestTextBuilder.RemoveCompletely().Build().ToLower())
+            switch (messageTextBuilder.RemoveCompletely().Build().ToLower())
             {
                 case "/start":
-                    if (this.CurrentUserContext.ActiveCycle != null)
+                    if (currentUserContext.ActiveCycle != null)
                     {
                         responseTextBuilder = new ResponseTextBuilder("Выберите интересующий раздел");
                         buttonsSets = (ButtonsSet.Main, ButtonsSet.None);
                     }
                     else
                     {
-                        this.CurrentUserContext.Navigation.SetQueryFrom(QueryFrom.Start);
+                        currentUserContext.Navigation.SetQueryFrom(QueryFrom.Start);
 
                         responseTextBuilder = new ResponseTextBuilder("Начнём");
                         buttonsSets = (ButtonsSet.AddCycle, ButtonsSet.None);
@@ -86,7 +113,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                     break;
 
                 default:
-                    responseTextBuilder = new ResponseTextBuilder($"Неизвестная команда: {requestTextBuilder.Build().AddBoldAndQuotes()}", 
+                    responseTextBuilder = new ResponseTextBuilder($"Неизвестная команда: {messageTextBuilder.Build().AddBoldAndQuotes()}", 
                         $"Для получения разделов воспользуйтесь командой {"/Start".AddBoldAndQuotes()}");
                     buttonsSets = (ButtonsSet.None, ButtonsSet.None);
                     break;
@@ -97,58 +124,61 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> AddCycleCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> AddCycleCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            requestTextBuilder.RemoveCompletely().WithoutServiceSymbol();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
 
-            string domainName = requestTextBuilder.Build();
+            messageTextBuilder.RemoveCompletely().WithoutServiceSymbol();
+
+            string domainName = messageTextBuilder.Build();
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
             IInformationSet informationSet;
 
-            if (AlreadyExistDomainWithName(domainName, DomainType.Cycle))
+            if (AlreadyExistDomainWithName(currentUserContext, domainName, DomainType.Cycle))
             {
                 responseTextBuilder = new ResponseTextBuilder("Ошибка при добавлении названия!", $"Цикл с названием {domainName.AddBoldAndQuotes()} уже существует",
                     "Ввведите другое название тренировочного цикла");
-                buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(ButtonsSet.SettingCycles);
+                buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(currentUserContext, ButtonsSet.SettingCycles);
 
                 informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
                 return informationSet;
             }
 
-            bool isNeedSetActiveCycle = this.CurrentUserContext.ActiveCycle == null ? true : false;
-            DTOCycle currentCycle = this.CurrentUserContext.DataManager.CreateAndSetCurrentCycle(requestTextBuilder.Build(), isNeedSetActiveCycle, this.CurrentUserContext.UserInformation);
+            bool isNeedSetActiveCycle = currentUserContext.ActiveCycle == null ? true : false;
+            DTOCycle currentCycle = currentUserContext.DataManager.CreateAndSetCurrentCycle(messageTextBuilder.Build(), isNeedSetActiveCycle, currentUserContext.UserInformation);
 
             if (isNeedSetActiveCycle)
-                this.CurrentUserContext.SetNewActiveCycleForce(currentCycle);
+                currentUserContext.SetNewActiveCycleForce(currentCycle);
 
-            this.CurrentUserContext.UserInformation.Cycles.Add(currentCycle);
+            currentUserContext.UserInformation.Cycles.Add(currentCycle);
             await this.Db.AddEntity(currentCycle, cancellationToken);
 
-            this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull();
+            currentUserContext.DataManager.CurrentCycle.ThrowIfNull();
 
-            switch (this.CurrentUserContext.Navigation.QueryFrom)
+            switch (currentUserContext.Navigation.QueryFrom)
             {
                 case QueryFrom.Start:
-                    this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.AddDays);
+                    currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.AddDays);
 
-                    responseTextBuilder = new ResponseTextBuilder($"Цикл {this.CurrentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()} сохранён",
-                        $"Введите название тренирочного дня для цикла {this.CurrentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()}");
+                    responseTextBuilder = new ResponseTextBuilder($"Цикл {currentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()} сохранён",
+                        $"Введите название тренирочного дня для цикла {currentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()}");
                     buttonsSets = (ButtonsSet.None, ButtonsSet.None);
                     break;
 
                 case QueryFrom.Settings:
-                    this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+                    currentUserContext.Navigation.ResetMessageNavigationTarget();
 
-                    responseTextBuilder = new ResponseTextBuilder($"Цикл {this.CurrentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()} сохранён",
+                    responseTextBuilder = new ResponseTextBuilder($"Цикл {currentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()} сохранён",
                         "Выберите дальнейшие действия");
                     buttonsSets = (ButtonsSet.AddDays, ButtonsSet.SettingCycles);
 
                     break;
                 default:
-                    throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {this.CurrentUserContext.Navigation.QueryFrom}");
+                    throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {currentUserContext.Navigation.QueryFrom}");
             }
 
             informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -156,56 +186,59 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> AddDaysCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> AddDaysCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            requestTextBuilder.RemoveCompletely().WithoutServiceSymbol();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
 
-            string domainName = requestTextBuilder.Build();
+            messageTextBuilder.RemoveCompletely().WithoutServiceSymbol();
+
+            string domainName = messageTextBuilder.Build();
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
             IInformationSet informationSet;
 
-            this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull();
+            currentUserContext.DataManager.CurrentCycle.ThrowIfNull();
 
-            if (AlreadyExistDomainWithName(domainName, DomainType.Day))
+            if (AlreadyExistDomainWithName(currentUserContext, domainName, DomainType.Day))
             {
                 responseTextBuilder = new ResponseTextBuilder("Ошибка при сохранении!", $"В этом цикле уже существует день с названием {domainName.AddBoldAndQuotes()}",
-            $"Ввведите другое название дня для цикла {this.CurrentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()}");
+            $"Ввведите другое название дня для цикла {currentUserContext.DataManager.CurrentCycle.Name.AddBoldAndQuotes()}");
 
-                buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(ButtonsSet.SettingDays);
+                buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(currentUserContext, ButtonsSet.SettingDays);
 
                 informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
                 return informationSet;
             }
 
-            DTODay currentDay = this.CurrentUserContext.DataManager.CreateAndSetCurrentDay(domainName);
+            DTODay currentDay = currentUserContext.DataManager.CreateAndSetCurrentDay(domainName);
 
-            this.CurrentUserContext.DataManager.CurrentCycle.Days.Add(currentDay);
+            currentUserContext.DataManager.CurrentCycle.Days.Add(currentDay);
 
             await this.Db.AddEntity(currentDay, cancellationToken);
 
-            switch (this.CurrentUserContext.Navigation.QueryFrom)
+            switch (currentUserContext.Navigation.QueryFrom)
             {
                 case QueryFrom.Start:
-                    this.CurrentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.AddExercises);
+                    currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.AddExercises);
 
-                    responseTextBuilder = new ResponseTextBuilder($"День {currentDay.Name.AddBoldAndQuotes()} сохранён в цикле {this.CurrentUserContext.DataManager.CurrentCycle.Name.AddBold()}",
+                    responseTextBuilder = new ResponseTextBuilder($"День {currentDay.Name.AddBoldAndQuotes()} сохранён в цикле {currentUserContext.DataManager.CurrentCycle.Name.AddBold()}",
                         $"Введите название упражения для этого дня.{Environment.NewLine}{CommonConsts.Exercise.ExamplesTypesExercise}", 
                         CommonConsts.Exercise.InputFormatExercise);
                     buttonsSets = (ButtonsSet.None, ButtonsSet.None);
                     break;
 
                 case QueryFrom.Settings:
-                    this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+                    currentUserContext.Navigation.ResetMessageNavigationTarget();
 
-                    responseTextBuilder = new ResponseTextBuilder($"День {currentDay.Name.AddBoldAndQuotes()} сохранён в цикле {this.CurrentUserContext.DataManager.CurrentCycle.Name.AddBold()}");
+                    responseTextBuilder = new ResponseTextBuilder($"День {currentDay.Name.AddBoldAndQuotes()} сохранён в цикле {currentUserContext.DataManager.CurrentCycle.Name.AddBold()}");
                     buttonsSets = (ButtonsSet.AddExercises, ButtonsSet.SettingDays);
 
                     break;
                 default:
-                    throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {this.CurrentUserContext.Navigation.QueryFrom}");
+                    throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {currentUserContext.Navigation.QueryFrom}");
             }
 
             informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -213,19 +246,22 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private IInformationSet AddExercisesCommand()
+        private IInformationSet AddExercisesCommand(TextMessageCHTools textMessageCHTools)
         {
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
             IInformationSet informationSet;
 
-            this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull();
+            currentUserContext.DataManager.CurrentDay.ThrowIfNull();
 
-            requestTextBuilder.RemoveCompletely(80).WithoutServiceSymbol();
+            messageTextBuilder.RemoveCompletely(80).WithoutServiceSymbol();
 
             string? error = null;
 
-            (List<DTOExercise> Exercises, string? Error) resultGettingExerciseFromText = SharedExercisesAndResultsLogicHelper.GetExercisesFromText(requestTextBuilder.Build());
+            (List<DTOExercise> Exercises, string? Error) resultGettingExerciseFromText = SharedExercisesAndResultsLogicHelper.GetExercisesFromText(messageTextBuilder.Build());
             error = resultGettingExerciseFromText.Error;
 
             if (string.IsNullOrWhiteSpace(error))
@@ -233,7 +269,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 // Сначала нужна общая проверка, есть ли в текущем дне добавляемое упражнение
                 foreach (DTOExercise exercise in resultGettingExerciseFromText.Exercises)
                 {
-                    if (AlreadyExistDomainWithName(exercise.Name, DomainType.Exercise))
+                    if (AlreadyExistDomainWithName(currentUserContext, exercise.Name, DomainType.Exercise))
                     {
                         error = $"В этом дне уже существует упражнение с названием {exercise.Name.AddBoldAndQuotes()}";
                         break;
@@ -241,21 +277,21 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 }
             }
 
-            if (string.IsNullOrWhiteSpace(error) && this.CurrentUserContext.DataManager.TryAddTempExercises(resultGettingExerciseFromText.Exercises, out error))
+            if (string.IsNullOrWhiteSpace(error) && currentUserContext.DataManager.TryAddTempExercises(resultGettingExerciseFromText.Exercises, out error))
             {
                 responseTextBuilder = new ResponseTextBuilder("Упражнение(я) зафиксировано(ы)",
-                    $"Введите след. упражнение(я) для дня {this.CurrentUserContext.DataManager.CurrentDay.Name.AddBoldAndQuotes()} либо нажмите {"Сохранить".AddQuotes()} для сохранения зафиксированных упражнений");
+                    $"Введите след. упражнение(я) для дня {currentUserContext.DataManager.CurrentDay.Name.AddBoldAndQuotes()} либо нажмите {"Сохранить".AddQuotes()} для сохранения зафиксированных упражнений");
                 buttonsSets = (ButtonsSet.SaveExercises, ButtonsSet.None);
             }
             else
             {
                 responseTextBuilder = new ResponseTextBuilder("Упражнение(я) не зафиксировано(ы)!", error, "textForReplace");
 
-                switch (this.CurrentUserContext.Navigation.QueryFrom)
+                switch (currentUserContext.Navigation.QueryFrom)
                 {
                     case QueryFrom.Start:
 
-                        responseTextBuilder.ResetTarget(@$"Введите другое(ие) упражнение(й) для дня {this.CurrentUserContext.DataManager.CurrentDay.Name.AddBoldAndQuotes()}
+                        responseTextBuilder.ResetTarget(@$"Введите другое(ие) упражнение(й) для дня {currentUserContext.DataManager.CurrentDay.Name.AddBoldAndQuotes()}
 
 {CommonConsts.Exercise.InputFormatExercise}");
                         buttonsSets = (ButtonsSet.None, ButtonsSet.None);
@@ -264,7 +300,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
                     case QueryFrom.Settings:
 
-                        responseTextBuilder.ResetTarget(@$"Сбросьте текущие упражнения, чтобы вернуться обратно или введите другое(ие) упражнение(й) для дня {this.CurrentUserContext.DataManager.CurrentDay.Name.AddBoldAndQuotes()}
+                        responseTextBuilder.ResetTarget(@$"Сбросьте текущие упражнения, чтобы вернуться обратно или введите другое(ие) упражнение(й) для дня {currentUserContext.DataManager.CurrentDay.Name.AddBoldAndQuotes()}
 
 {CommonConsts.Exercise.InputFormatExercise}");
                         buttonsSets = (ButtonsSet.ResetTempDomains, ButtonsSet.None);
@@ -276,7 +312,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                         return informationSet;
 
                     default:
-                        throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {this.CurrentUserContext.Navigation.QueryFrom}");
+                        throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {currentUserContext.Navigation.QueryFrom}");
                 }
             }
 
@@ -285,23 +321,26 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private IInformationSet AddResultForExerciseCommand()
+        private IInformationSet AddResultForExerciseCommand(TextMessageCHTools textMessageCHTools)
         {
-            requestTextBuilder.RemoveCompletely(80).WithoutServiceSymbol();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
 
-            DTOExercise currentExercise = this.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull();
+            messageTextBuilder.RemoveCompletely(80).WithoutServiceSymbol();
+
+            DTOExercise currentExercise = currentUserContext.DataManager.CurrentExercise.ThrowIfNull();
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
 
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(requestTextBuilder.Build(), currentExercise.Mode);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(messageTextBuilder.Build(), currentExercise.Mode);
 
             if (string.IsNullOrWhiteSpace(result.Error))
             {
-                this.CurrentUserContext.DataManager.AddTempResultsExercise(result.ResultsExercise);
+                currentUserContext.DataManager.AddTempResultsExercise(result.ResultsExercise);
 
                 responseTextBuilder = new ResponseTextBuilder("Подход(ы) зафиксирован(ы)",
-                @$"Введите результат след. подхода для упражения {this.CurrentUserContext.DataManager.CurrentExercise.Name.AddBoldAndQuotes()}
+                @$"Введите результат след. подхода для упражения {currentUserContext.DataManager.CurrentExercise.Name.AddBoldAndQuotes()}
 либо нажмите {"Сохранить".AddQuotes()} для сохранения указанных подходов");
 
                 buttonsSets = (ButtonsSet.SaveResultsExercise, ButtonsSet.None);
@@ -319,7 +358,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
                 responseTextBuilder = new ResponseTextBuilder(result.Error,
                     inputFormatExerciseResult,
-                    $"Сбросьте текущие результаты, чтобы вернуться обратно или введите результат заново для упражения {this.CurrentUserContext.DataManager.CurrentExercise.Name.AddBoldAndQuotes()}");
+                    $"Сбросьте текущие результаты, чтобы вернуться обратно или введите результат заново для упражения {currentUserContext.DataManager.CurrentExercise.Name.AddBoldAndQuotes()}");
                 buttonsSets = (ButtonsSet.ResetResultsExercise, ButtonsSet.None);
             }
 
@@ -328,23 +367,26 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> AddCommentForExerciseTimerCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> AddCommentForExerciseTimerCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            string comment = requestTextBuilder.RemoveCompletely(50).WithoutServiceSymbol().Build();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
 
-            DTOResultExercise resultExercise = this.CurrentUserContext.DataManager.TempResultsExercise.ThrowIfNull().Single();
+            string comment = messageTextBuilder.RemoveCompletely(50).WithoutServiceSymbol().Build();
+
+            DTOResultExercise resultExercise = currentUserContext.DataManager.TempResultsExercise.ThrowIfNull().Single();
             resultExercise.FreeResult += $" / {comment}";
 
-            resultExercise.Exercise = this.CurrentUserContext.DataManager.CurrentExercise;
-            this.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Add(resultExercise);
+            resultExercise.Exercise = currentUserContext.DataManager.CurrentExercise;
+            currentUserContext.DataManager.CurrentExercise.ThrowIfNull().ResultsExercise.Add(resultExercise);
             await this.Db.AddEntity(resultExercise, cancellationToken);
 
-            this.CurrentUserContext.DataManager.ResetTempResultsExercise();
+            currentUserContext.DataManager.ResetTempResultsExercise();
 
-            this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+            currentUserContext.Navigation.ResetMessageNavigationTarget();
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder(resultExercise.FreeResult.AddBold(), "Введённые данные сохранены", 
-                $"Выберите упражнение или посмотрите предыдущие результаты дня {this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}");
+                $"Выберите упражнение или посмотрите предыдущие результаты дня {currentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.ExercisesListWithLastWorkoutForDay, ButtonsSet.DaysListWithLastWorkout);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -352,24 +394,27 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> ChangeNameCommand(DomainType domainType, CancellationToken cancellationToken)
+        private async Task<IInformationSet> ChangeNameCommand(TextMessageCHTools textMessageCHTools, DomainType domainType, CancellationToken cancellationToken)
         {
-            requestTextBuilder.RemoveCompletely(25).WithoutServiceSymbol();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            messageTextBuilder.RemoveCompletely(25).WithoutServiceSymbol();
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
             IInformationSet informationSet;
 
-            string domainName = requestTextBuilder.Build();
+            string domainName = messageTextBuilder.Build();
 
             switch (domainType)
             {
                 case DomainType.Cycle:
-                    if (AlreadyExistDomainWithName(domainName, DomainType.Cycle))
+                    if (AlreadyExistDomainWithName(currentUserContext, domainName, DomainType.Cycle))
                     {
                         responseTextBuilder = new ResponseTextBuilder("Ошибка при добавлении названия!", $"Цикл с названием {domainName.AddBoldAndQuotes()} уже существует",
                             "Ввведите другое название тренировочного цикла");
-                        buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(ButtonsSet.SettingCycles);
+                        buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(currentUserContext, ButtonsSet.SettingCycles);
 
                         informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
@@ -381,12 +426,12 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                     break;
 
                 case DomainType.Day:
-                    if (AlreadyExistDomainWithName(domainName, DomainType.Day))
+                    if (AlreadyExistDomainWithName(currentUserContext, domainName, DomainType.Day))
                     {
                         responseTextBuilder = new ResponseTextBuilder("Ошибка при сохранении!", $"В этом цикле уже существует день с названием {domainName.AddBoldAndQuotes()}",
-                    $"Ввведите другое название дня для цикла {this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
+                    $"Ввведите другое название дня для цикла {currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Name.AddBoldAndQuotes()}");
 
-                        buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(ButtonsSet.SettingDays);
+                        buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(currentUserContext, ButtonsSet.SettingDays);
 
                         informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
@@ -399,12 +444,12 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
                 case DomainType.Exercise:
 
-                    if (AlreadyExistDomainWithName(domainName, DomainType.Exercise))
+                    if (AlreadyExistDomainWithName(currentUserContext, domainName, DomainType.Exercise))
                     {
                         responseTextBuilder = new ResponseTextBuilder("Ошибка при сохранении!", $"В этом дне уже существует упражнение с названием {domainName.AddBoldAndQuotes()}",
-                        $"Введите другое(ие) название(я) упражнение(ий) для дня {this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}");
+                        $"Введите другое(ие) название(я) упражнение(ий) для дня {currentUserContext.DataManager.CurrentDay.ThrowIfNull().Name.AddBoldAndQuotes()}");
 
-                        buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(ButtonsSet.SettingExercises);
+                        buttonsSets = GetButtonsSetIfFailedSaveNewDomainValue(currentUserContext, ButtonsSet.SettingExercises);
 
                         informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
@@ -418,39 +463,39 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                     throw new InvalidOperationException($"Неожиданный {nameof(domainType)} : {domainType}");
             }
 
-            IDTODomain DTODomain = this.CurrentUserContext.DataManager.GetRequiredCurrentDomain(domainType);
+            IDTODomain DTODomain = currentUserContext.DataManager.GetRequiredCurrentDomain(domainType);
             DTODomain.Name = domainName;
 
             await this.Db.UpdateEntity(DTODomain, cancellationToken);
 
             informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
-            this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+            currentUserContext.Navigation.ResetMessageNavigationTarget();
 
             return informationSet;
         }
 
-        private bool AlreadyExistDomainWithName(string name, DomainType domainType)
+        private bool AlreadyExistDomainWithName(UserContext currentUserContext, string name, DomainType domainType)
         {
             switch (domainType)
             {
                 case DomainType.Cycle:
-                    return this.CurrentUserContext.UserInformation.Cycles.Any(c => c.Name == name);
+                    return currentUserContext.UserInformation.Cycles.Any(c => c.Name == name);
                 
                 case DomainType.Day:
-                    return this.CurrentUserContext.DataManager.CurrentCycle.ThrowIfNull().Days.Any(d => d.Name == name);
+                    return currentUserContext.DataManager.CurrentCycle.ThrowIfNull().Days.Any(d => d.Name == name);
 
                 case DomainType.Exercise:
-                    return this.CurrentUserContext.DataManager.CurrentDay.ThrowIfNull().Exercises.Any(e => e.Name == name);
+                    return currentUserContext.DataManager.CurrentDay.ThrowIfNull().Exercises.Any(e => e.Name == name);
 
                 default:
                     throw new NotSupportedException($"Неподдерживаемый тип домена: {domainType.ToString()}");
             }
         }
 
-        private (ButtonsSet, ButtonsSet) GetButtonsSetIfFailedSaveNewDomainValue(ButtonsSet backButtonForSetting)
+        private (ButtonsSet, ButtonsSet) GetButtonsSetIfFailedSaveNewDomainValue(UserContext currentUserContext, ButtonsSet backButtonForSetting)
         {
-            switch (this.CurrentUserContext.Navigation.QueryFrom)
+            switch (currentUserContext.Navigation.QueryFrom)
             {
                 case QueryFrom.Start:
                     return (ButtonsSet.None, ButtonsSet.None);
@@ -459,15 +504,18 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                     return (ButtonsSet.None, backButtonForSetting);
 
                 default:
-                    throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {this.CurrentUserContext.Navigation.QueryFrom}");
+                    throw new NotImplementedException($"Неожиданный CurrentUserContext.Navigation.QueryFrom: {currentUserContext.Navigation.QueryFrom}");
             }
         }
 
-        private async Task<IInformationSet> FindResultsByDateCommand(bool isNeedFindByCurrentDay, CancellationToken cancellationToken)
+        private async Task<IInformationSet> FindResultsByDateCommand(TextMessageCHTools textMessageCHTools, bool isNeedFindByCurrentDay, CancellationToken cancellationToken)
         {
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
             IInformationSet informationSet;
 
-            string finderDate = requestTextBuilder.RemoveCompletely(10).Build();
+            string finderDate = messageTextBuilder.RemoveCompletely(10).Build();
 
             if (!DateTime.TryParseExact(finderDate, CommonConsts.Exercise.ValidDateFormats, null, System.Globalization.DateTimeStyles.None, out DateTime dateTime))
             {
@@ -486,7 +534,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             }
 
             informationSet = await SharedExercisesAndResultsLogicHelper.GetInformationSetWithTextResultsByDateCommand(this.Db, 
-                                                                                                                      this.CurrentUserContext, 
+                                                                                                                      currentUserContext, 
                                                                                                                       dateTime, 
                                                                                                                       isNeedFindByCurrentDay,
                                                                                                                       cancellationToken);
@@ -494,14 +542,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> FindLogByIDCommand(bool isEventID, CancellationToken cancellationToken)
+        private async Task<IInformationSet> FindLogByIDCommand(TextMessageCHTools textMessageCHTools, bool isEventID, CancellationToken cancellationToken)
         {
-            this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
 
-            if (AccessDenied(out IInformationSet? informationSet))
+            currentUserContext.Navigation.ResetMessageNavigationTarget();
+
+            if (AccessDenied(currentUserContext, out IInformationSet ? informationSet))
                 return informationSet;
-
-            LogsRepository logsRepository = this.RepositoriesHub.GetRequiredRepository<LogsRepository>();
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.AdminLogs, ButtonsSet.Admin);
@@ -510,7 +559,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                              ? "eventId"
                              : "Id";
 
-            string IdStr = requestTextBuilder.RemoveCompletely(10).WithoutServiceSymbol().Build();
+            string IdStr = messageTextBuilder.RemoveCompletely(10).WithoutServiceSymbol().Build();
 
             if (!int.TryParse(IdStr, out int Id))
             {
@@ -524,9 +573,9 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             Log? log;
 
             if (isEventID)
-                log = await logsRepository.GetLogByEventId(Id, cancellationToken);
+                log = await this.LogsRepository.GetLogByEventId(Id, cancellationToken);
             else
-                log = await logsRepository.GetLogById(Id, cancellationToken);
+                log = await this.LogsRepository.GetLogById(Id, cancellationToken);
 
             if (log == null)
             {
@@ -546,17 +595,20 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> SendMessageToUserCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> SendMessageToUserCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            if (AccessDenied(out IInformationSet? informationSet))
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            if (AccessDenied(currentUserContext, out IInformationSet ? informationSet))
                 return informationSet;
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
 
-            requestTextBuilder.RemoveCompletely(300).WithoutServiceSymbol();
+            messageTextBuilder.RemoveCompletely(300).WithoutServiceSymbol();
 
-            string[] parameters = requestTextBuilder.Build().Split("-", StringSplitOptions.RemoveEmptyEntries);
+            string[] parameters = messageTextBuilder.Build().Split("-", StringSplitOptions.RemoveEmptyEntries);
 
             bool isInvalidParameters = parameters.Length != 2 || string.IsNullOrWhiteSpace(parameters[0]) || string.IsNullOrWhiteSpace(parameters[1]);
 
@@ -575,12 +627,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             UserInformation? user;
 
-            UserInformationRepository userInformationRepository = this.RepositoriesHub.GetRequiredRepository<UserInformationRepository>();
-
             if (long.TryParse(userIdentity, out long userID))
-                user = await userInformationRepository.GetUserInformation(userID, cancellationToken);
+                user = await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
             else
-                user = await userInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+                user = await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
 
             if (user == null)
             {
@@ -603,12 +653,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> MassiveSendMessagesToUsersCommand(bool isNeedFromDB, CancellationToken cancellationToken)
+        private async Task<IInformationSet> MassiveSendMessagesToUsersCommand(TextMessageCHTools textMessageCHTools, bool isNeedFromDB, CancellationToken cancellationToken)
         {
-            if (AccessDenied(out IInformationSet? informationSet))
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            if (AccessDenied(currentUserContext, out IInformationSet ? informationSet))
                 return informationSet;
 
-            string text = requestTextBuilder.RemoveCompletely(300).WithoutServiceSymbol().Build();
+            string text = messageTextBuilder.RemoveCompletely(300).WithoutServiceSymbol().Build();
 
             int counter = 0;
 
@@ -629,17 +682,20 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> ChangeUserStateCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> ChangeUserStateCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            if (AccessDenied(out IInformationSet? informationSet))
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            if (AccessDenied(currentUserContext,out IInformationSet ? informationSet))
                 return informationSet;
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
 
-            requestTextBuilder.RemoveCompletely(35).WithoutServiceSymbol();
+            messageTextBuilder.RemoveCompletely(35).WithoutServiceSymbol();
 
-            string[] parameters = requestTextBuilder.Build().Split("-", StringSplitOptions.RemoveEmptyEntries);
+            string[] parameters = messageTextBuilder.Build().Split("-", StringSplitOptions.RemoveEmptyEntries);
 
             bool isInvalidParameters = parameters.Length != 2 || string.IsNullOrWhiteSpace(parameters[0]) || string.IsNullOrWhiteSpace(parameters[1]);
 
@@ -658,12 +714,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             UserInformation? user;
 
-            AdminWrapper adminWrapper = this.RepositoriesHub.InitRepository(x => new AdminWrapper(x, this.GetConfigurationData(), this.CreateLogger<AdminWrapper>()));
-
             if (long.TryParse(userIdentity, out long userID))
-                user = await adminWrapper.GetUserInformation(userID, cancellationToken);
+                user = await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
             else
-                user = await adminWrapper.GetUserInformation(userIdentity, cancellationToken);
+                user = await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
 
             if (user == null)
             {
@@ -683,7 +737,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                     if (userContext != null)
                         userContext.UserInformation.WhiteList = !userContext.UserInformation.WhiteList;
 
-                    await adminWrapper.ChangeWhiteListByUser(user, cancellationToken);
+                    await this.UserInformationRepository.ChangeWhiteListByUser(user, cancellationToken);
 
                     responseTextBuilder = new ResponseTextBuilder($"WhiteList для {user.Username.AddBoldAndQuotes()} ({user.UserId}) установлен в: {user.WhiteList.ToString().AddBold()}",
                         "Выберите интересующее действие");
@@ -694,7 +748,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                     if (userContext != null)
                         userContext.UserInformation.BlackList = !userContext.UserInformation.BlackList;
 
-                    await adminWrapper.ChangeBlackListByUser(user, cancellationToken);
+                    await this.UserInformationRepository.ChangeBlackListByUser(user, cancellationToken);
 
                     responseTextBuilder = new ResponseTextBuilder($"BlackList для {user.Username.AddBoldAndQuotes()} ({user.UserId}) установлен в: {user.BlackList.ToString().AddBold()}",
                         "Выберите интересующее действие");
@@ -709,15 +763,18 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> DeleteUserCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> DeleteUserCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            if (AccessDenied(out IInformationSet? informationSet))
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            if (AccessDenied(currentUserContext,out IInformationSet ? informationSet))
                 return informationSet;
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
 
-            string userIdentity = requestTextBuilder.RemoveCompletely(35).WithoutServiceSymbol().Build();
+            string userIdentity = messageTextBuilder.RemoveCompletely(35).WithoutServiceSymbol().Build();
 
             if (string.IsNullOrWhiteSpace(userIdentity))
             {
@@ -731,12 +788,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             UserInformation? user;
 
-            AdminWrapper adminWrapper = this.RepositoriesHub.InitRepository(x => new AdminWrapper(x, this.GetConfigurationData(), this.CreateLogger<AdminWrapper>()));
-
             if (long.TryParse(userIdentity, out long userID))
-                user = await adminWrapper.GetUserInformation(userID, cancellationToken);
+                user = await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
             else
-                user = await adminWrapper.GetUserInformation(userIdentity, cancellationToken);
+                user = await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
 
             if (user == null)
             {
@@ -748,7 +803,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             }
 
             this.ContextKeeper.RemoveContext(user.UserId);
-            await adminWrapper.DeleteAccount(user, cancellationToken);
+            await this.UserInformationRepository.DeleteAccount(user, cancellationToken);
 
             responseTextBuilder = new ResponseTextBuilder($"Пользователь {user.Username.AddBoldAndQuotes()} ({user.UserId}) был успешно удалён", "Выберите интересующее действие");
             buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);
@@ -758,9 +813,12 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<IInformationSet> DeleteResultsExerciseCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> DeleteResultsExerciseCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
-            string countToDeleteStr = requestTextBuilder.RemoveCompletely(35).WithoutServiceSymbol().Build();
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            string countToDeleteStr = messageTextBuilder.RemoveCompletely(35).WithoutServiceSymbol().Build();
 
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
@@ -787,7 +845,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return informationSet;
             }
 
-            DTOExercise currentExercise = this.CurrentUserContext.DataManager.CurrentExercise.ThrowIfNull();
+            DTOExercise currentExercise = currentUserContext.DataManager.CurrentExercise.ThrowIfNull();
 
             List<int> idsToDelete = await this.Db.ResultsExercises.Where(x => x.ExerciseId == currentExercise.Id)
                                                                   .OrderByDescending(x => x.DateTime)
@@ -810,7 +868,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 foreach (var entry in tracked)
                     entry.State = EntityState.Detached;
 
-                this.CurrentUserContext.DataManager.CurrentExercise.ResultsExercise.RemoveAll(x => idsToDelete.Contains(x.Id));
+                currentUserContext.DataManager.CurrentExercise.ResultsExercise.RemoveAll(x => idsToDelete.Contains(x.Id));
             }
 
             responseTextBuilder = new ResponseTextBuilder($"Записей удалено: {numberOfRowsAffected}",
@@ -818,22 +876,22 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             buttonsSets = (ButtonsSet.SettingExercise, ButtonsSet.ExercisesList);
 
-            this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+            currentUserContext.Navigation.ResetMessageNavigationTarget();
 
             informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
             return informationSet;
         }
 
-        private bool AccessDenied([NotNullWhen(true)] out IInformationSet? informationSet)
+        private bool AccessDenied(UserContext currentUserContext, [NotNullWhen(true)] out IInformationSet? informationSet)
         {
             informationSet = null;
 
-            if (!this.CurrentUserContext.IsAdmin())
+            if (!currentUserContext.IsAdmin())
             {
                 informationSet = SharedCommonLogicHelper.GetAccessDeniedMessageInformationSet();
 
-                this.CurrentUserContext.Navigation.ResetMessageNavigationTarget();
+                currentUserContext.Navigation.ResetMessageNavigationTarget();
 
                 return true;
             }

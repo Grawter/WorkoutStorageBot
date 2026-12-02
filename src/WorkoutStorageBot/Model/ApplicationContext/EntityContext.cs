@@ -5,7 +5,7 @@ using WorkoutStorageModels.Entities.Import;
 
 namespace WorkoutStorageBot.Model.AppContext
 {
-    public class EntityContext : DbContext
+    internal class EntityContext : DbContext
     {
         public DbSet<UserInformation> UsersInformation => Set<UserInformation>();
         public DbSet<Cycle> Cycles => Set<Cycle>();

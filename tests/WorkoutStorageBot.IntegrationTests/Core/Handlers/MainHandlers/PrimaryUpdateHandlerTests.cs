@@ -9,16 +9,13 @@ using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
+using WorkoutStorageBot.BusinessLogic.Helpers.Access;
+using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Extensions;
-using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.Model.DTO.HandlerData;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
-using WorkoutStorageBot.Model.DTO.Log;
 using WorkoutStorageBot.UnitTests.Helpers;
 
 namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
@@ -33,18 +30,18 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
-
-        private readonly Mock<ILogger> loggerMock;
+        private readonly Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock;
+        private readonly Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock;
+        private readonly Mock<ILogger<PrimaryUpdateHandler>> primaryUpdateHandlerLoggerMock;
 
         public PrimaryUpdateHandlerTests()
         {
             contextKeeperMock = new();
             botResponseSenderMock = new();
-            customLoggerFactoryMock = new();
-            loggerMock = new();
 
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
+            configurationManagerLoggerMock = new();
+            userInformationRepositoryLoggerMock = new();
+            primaryUpdateHandlerLoggerMock = new();
         }
 
         [Theory]
@@ -97,13 +94,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
                         AssertUserContextIsNullSubScenario(handlerResult);
                 }
                 else if (subScenario == "ProcessUnexpectedUpdateType")
-                    AssertProcessUnexpectedUpdateTypeSubScenario(handlerResult);
+                    AssertProcessUnexpectedUpdateTypeSubScenario(handlerResult, "Неподдерживаемый тип сообщения: EditedMessage");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithoutContextWithoutActiveCycle")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult, "Text: Test");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithoutContextWithActiveCycle")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(handlerResult, "Text: Test");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithContext")
-                    AssertProcessExpectedUpdateTypeWithContextSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithContextSubScenario(handlerResult, "Text: Test");
             }
         }
 
@@ -150,13 +147,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             else if (scenario == "ShortUpdateInfo")
             {
                 if (subScenario == "ProcessUnexpectedUpdateType")
-                    AssertProcessUnexpectedUpdateTypeSubScenario(handlerResult);
+                    AssertProcessUnexpectedUpdateTypeSubScenario(handlerResult, "Неподдерживаемый тип сообщения: EditedMessage");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithoutContextWithoutActiveCycle")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult, "Text: Test");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithoutContextWithActiveCycle")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(handlerResult, "Text: Test");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithContext")
-                    AssertProcessExpectedUpdateTypeWithContextSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithContextSubScenario(handlerResult, "Text: Test");
             }
         }
 
@@ -205,15 +202,15 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
                 if (userInBlackList && subScenario != "UserContextIsNullAndUserNotExistInDb")
                     AssertUserContextIsNullSubScenario(handlerResult);
                 else if (subScenario == "ProcessUnexpectedUpdateType")
-                    AssertProcessUnexpectedUpdateTypeSubScenario(handlerResult);
+                    AssertProcessUnexpectedUpdateTypeSubScenario(handlerResult, "Неподдерживаемый тип сообщения: EditedMessage");
                 else if (subScenario == "UserContextIsNullAndUserNotExistInDb")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult, true);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult, "Text: Test", true);
                 else if (subScenario == "ProcessExpectedUpdateTypeWithoutContextWithoutActiveCycle")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(handlerResult, "Text: Test");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithoutContextWithActiveCycle")
-                    AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(handlerResult, "Text: Test");
                 else if (subScenario == "ProcessExpectedUpdateTypeWithContext")
-                    AssertProcessExpectedUpdateTypeWithContextSubScenario(handlerResult);
+                    AssertProcessExpectedUpdateTypeWithContextSubScenario(handlerResult, "Text: Test");
             }
         }
 
@@ -288,22 +285,26 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private PrimaryUpdateHandler GetPrimaryUpdateHandler(bool whiteListEnable)
         {
+            
+
             ConfigurationData configurationData = new ConfigurationData()
             {
                 DB = new DbSettings() { Database = "test" },
                 Bot = new BotSettings() { Token = "1", WhiteListIsEnable = whiteListEnable }
             };
 
-            CoreTools coreTools = new CoreTools()
-            {
-                ConfigurationData = configurationData,
-                Db = entityContext ?? throw new InvalidOperationException($"entityContext was not initialized"),
-                ContextKeeper = contextKeeperMock.Object,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
-            };
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
+            AccessChecker accessChecker = new AccessChecker(configurationManager);
+            
+            UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext.ThrowIfNull());
+            
 
-            PrimaryUpdateHandler primaryUpdateHandler = new PrimaryUpdateHandler(coreTools, new RepositoriesStore(entityContext));
+            PrimaryUpdateHandler primaryUpdateHandler = new PrimaryUpdateHandler(primaryUpdateHandlerLoggerMock.Object,
+                                                                                 userInformationRepository,
+                                                                                 configurationManager,
+                                                                                 accessChecker,
+                                                                                 contextKeeperMock.Object,
+                                                                                 botResponseSenderMock.Object);
 
             return primaryUpdateHandler;
         }
@@ -354,23 +355,22 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
         {
             entityContext.ThrowIfNull();
 
-            DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
 
-            contextKeeperMock.Setup(x => x.HasContext(localDTOCurrentUser.UserId)).Returns(true);
-            contextKeeperMock.Setup(x => x.GetContext(localDTOCurrentUser.UserId)).Returns(localUserContext);
+            contextKeeperMock.Setup(x => x.HasContext(DTOCurrentUser.UserId)).Returns(true);
+            contextKeeperMock.Setup(x => x.GetContext(DTOCurrentUser.UserId)).Returns(userContext);
         }
         private void AssertUnknownUpdateInfoScenario(HandlerResult handlerResult)
         {
-            loggerMock.Verify(x => x.Log(
-                                    LogLevel.Warning,
-                                    It.IsAny<EventId>(),
-                                    It.Is<It.IsAnyType>((v, t) =>
-                                    v != null && v.ToString() == "Получен неизвестный update c типом Unknown"),
-                                    It.IsAny<Exception>(),
-                                    (Func<It.IsAnyType, Exception?, string>)It.IsAny<object>()
-                                ),
-                                Times.Once);
+            primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                             It.IsAny<EventId>(),
+                                                             It.Is<It.IsAnyType>((v, t) =>
+                                                             v != null && v.ToString() == "Получен неизвестный update c типом Unknown"),
+                                                             It.IsAny<Exception>(),
+                                                             (Func<It.IsAnyType, Exception?, string>)It.IsAny<object>()
+                                                             ),
+                                                    Times.Once);
 
             handlerResult.IsNeedStopFurtherProcessing.Should().BeTrue();
 
@@ -383,21 +383,20 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
             if (!string.IsNullOrWhiteSpace(checkingLogMessage))
             {
-                loggerMock.Verify(x => x.Log(
-                                    LogLevel.Warning,
-                                    It.IsAny<EventId>(),
-                                    It.Is<It.IsAnyType>((v, t) =>
-                                    v != null && v.ToString() == checkingLogMessage),
-                                    It.IsAny<Exception>(),
-                                    (Func<It.IsAnyType, Exception?, string>)It.IsAny<object>()
-                                ),
-                                Times.Once);
+                primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                                 It.IsAny<EventId>(),
+                                                                 It.Is<It.IsAnyType>((v, t) =>
+                                                                 v != null && v.ToString() == checkingLogMessage),
+                                                                 It.IsAny<Exception>(),
+                                                                 (Func<It.IsAnyType, Exception?, string>)It.IsAny<object>()
+                                                            ),
+                                                            Times.Once);
             }
 
             handlerResult.Should().NotBeOfType<PrimaryHandlerResult>();
         }
 
-        private void AssertProcessUnexpectedUpdateTypeSubScenario(HandlerResult handlerResult)
+        private void AssertProcessUnexpectedUpdateTypeSubScenario(HandlerResult handlerResult, string checkingLogMessage)
         {
             builder.Should().NotBeNull();
 
@@ -422,17 +421,15 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             primaryHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
             primaryHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            loggerMock.Verify(x => x.Log(
-                            LogLevel.Information,
-                            It.IsAny<EventId>(),
-                            It.IsAny<LogData>(),
-                            null,
-                            LogFormatter.SimpleFormatter
-                        ),
-                        Times.Once);
+            primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Information,
+                                                             It.IsAny<EventId>(),
+                                                             It.Is<It.IsAnyType>((v, t) => v != null && v.ToString() == checkingLogMessage),
+                                                             It.IsAny<Exception>(),
+                                                             It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                  Times.Once);
         }
 
-        private void AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(HandlerResult handlerResult, bool withoutDB = false)
+        private void AssertProcessExpectedUpdateTypeWithoutContextWithoutActiveCycleSubScenario(HandlerResult handlerResult, string checkingLogMessage, bool withoutDB = false)
         {
             builder.Should().NotBeNull();
 
@@ -456,14 +453,12 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
                 userName = builder.TestUserInformation.Username;
             }
 
-            loggerMock.Verify(x => x.Log(
-                                LogLevel.Information,
-                                It.IsAny<EventId>(),
-                                It.IsAny<LogData>(),
-                                null,
-                                LogFormatter.SimpleFormatter
-                            ),
-                            Times.Once);
+            primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Information,
+                                                             It.IsAny<EventId>(),
+                                                             It.Is<It.IsAnyType>((v, t) => v != null && v.ToString() == checkingLogMessage),
+                                                             It.IsAny<Exception>(),
+                                                             It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                  Times.Once);
 
             handlerResult.IsNeedStopFurtherProcessing.Should().BeTrue();
 
@@ -489,18 +484,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             primaryHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
         }
 
-        private void AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(HandlerResult handlerResult)
+        private void AssertProcessExpectedUpdateTypeWithoutContextWithActiveCycleSubScenario(HandlerResult handlerResult, string checkingLogMessage)
         {
             builder.Should().NotBeNull();
 
-            loggerMock.Verify(x => x.Log(
-                                LogLevel.Information,
-                                It.IsAny<EventId>(),
-                                It.IsAny<LogData>(),
-                                null,
-                                LogFormatter.SimpleFormatter
-                            ),
-                            Times.Once);
+            primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Information,
+                                                             It.IsAny<EventId>(),
+                                                             It.Is<It.IsAnyType>((v, t) => v != null && v.ToString() == checkingLogMessage),
+                                                             It.IsAny<Exception>(),
+                                                             It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                  Times.Once);
 
             handlerResult.IsNeedStopFurtherProcessing.Should().BeTrue();
 
@@ -529,18 +522,15 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             primaryHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
         }
 
-        private void AssertProcessExpectedUpdateTypeWithContextSubScenario(HandlerResult handlerResult)
+        private void AssertProcessExpectedUpdateTypeWithContextSubScenario(HandlerResult handlerResult, string checkingLogMessage)
         {
             builder.Should().NotBeNull();
-
-            loggerMock.Verify(x => x.Log(
-                                LogLevel.Information,
-                                It.IsAny<EventId>(),
-                                It.IsAny<LogData>(),
-                                null,
-                                LogFormatter.SimpleFormatter
-                            ),
-                            Times.Once);
+            primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Information,
+                                                             It.IsAny<EventId>(),
+                                                             It.Is<It.IsAnyType>((v, t) => v != null && v.ToString() == checkingLogMessage),
+                                                             It.IsAny<Exception>(),
+                                                             It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                                                  Times.Once);
 
             PrimaryHandlerResult primaryHandlerResult = (PrimaryHandlerResult)handlerResult;
             primaryHandlerResult.IsNewContext.Should().BeFalse();

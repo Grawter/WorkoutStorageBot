@@ -1,6 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
-using System.Diagnostics.CodeAnalysis;
-using Telegram.Bot.Types.Enums;
+﻿using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler;
@@ -9,8 +7,7 @@ using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHan
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
-using WorkoutStorageBot.Core.Repositories.Store;
-using WorkoutStorageBot.Model.DTO.HandlerData;
+using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 
@@ -18,31 +15,38 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 {
     internal class UpdateHandler : CoreHandler
     {
-        protected override ILogger Logger { get; }
+        private readonly CommonCH commonCH;
+        private readonly WorkoutCH workoutCH;
+        private readonly SettingsCH settingsCH;
+        private readonly AdminCH adminCH;
+        private readonly TextMessageCH textMessageCH;
 
-        internal UpdateHandler(CoreTools coreTools, RepositoriesStore repositoriesStore) : base(coreTools, repositoriesStore, nameof(UpdateHandler))
+        public UpdateHandler(CommonCH commonCH, 
+                             WorkoutCH workoutCH,
+                             SettingsCH settingsCH,
+                             AdminCH adminCH,
+                             TextMessageCH textMessageCH
+                             ) 
+            : base()
         {
-            this.Logger = CoreTools.LoggerFactory.CreateLogger<UpdateHandler>();
+            this.commonCH = commonCH;
+            this.workoutCH = workoutCH;
+            this.settingsCH = settingsCH;
+            this.adminCH = adminCH;
+            this.textMessageCH = textMessageCH;
         }
 
         internal override async Task<HandlerResult> Process(HandlerResult handlerResult, CancellationToken cancellationToken)
         {
             UpdateHandlerResult updateHandlerResult = CreateUpdateHandlerResult((AuthorizedHandlerResult)handlerResult);
 
-            CommandHandlerTools commandHandlerData = new CommandHandlerTools()
-            {
-                CoreTools = this.CoreTools,
-                HandlerResult = updateHandlerResult,
-                RepositoriesStore = this.RepositoriesStore,
-            };
-
             switch (updateHandlerResult.ShortUpdateInfo.UpdateType)
             {
                 case UpdateType.Message:
-                    await ProcessMessage(commandHandlerData, cancellationToken);
+                    await ProcessMessage(updateHandlerResult, cancellationToken);
                     break;
                 case UpdateType.CallbackQuery:
-                    await ProcessCallbackQuery(commandHandlerData, cancellationToken);
+                    await ProcessCallbackQuery(updateHandlerResult, cancellationToken);
                     break;
                 default:
                     throw new NotImplementedException($"Неожиданный UpdateType: {updateHandlerResult.ShortUpdateInfo.UpdateType}");
@@ -61,52 +65,46 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             };
         }
 
-        private async Task ProcessMessage(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
+        private async Task ProcessMessage(UpdateHandlerResult handlerResult, CancellationToken cancellationToken)
         {
-            MessageTextBuilder requestTextBuilder = new MessageTextBuilder(commandHandlerTools.HandlerResult.ShortUpdateInfo.Data);
+            TextMessageCH commandHandler = textMessageCH;
 
-            TextMessageCH commandHandler = new TextMessageCH(commandHandlerTools, requestTextBuilder);
-
-            await commandHandler.Process(cancellationToken);
+            await commandHandler.Process(handlerResult, cancellationToken);
         }
 
-        private async Task ProcessCallbackQuery(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
+        private async Task ProcessCallbackQuery(UpdateHandlerResult handlerResult, CancellationToken cancellationToken)
         {
-            CallbackQueryParser callbackQueryParser = new CallbackQueryParser(commandHandlerTools.HandlerResult.ShortUpdateInfo.Data);
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser(handlerResult.ShortUpdateInfo.Data);
 
-            if (CheckingComplianceCallBackId(commandHandlerTools.HandlerResult.CurrentUserContext, callbackQueryParser))
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
             {
-                CallBackCH commandHandler = GetCallBackCH(commandHandlerTools, callbackQueryParser);
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = handlerResult,
+            };
 
-                await commandHandler.Process(cancellationToken);
+            if (CheckingComplianceCallBackId(handlerResult.CurrentUserContext, callbackQueryParser))
+            {
+                CallBackCH commandHandler = GetCallBackCH(callbackQueryParser.Direction);
+
+                await commandHandler.Process(callBackCHTools, cancellationToken);
             }
             else
-                SetupInformationSetForNonCheckingComplianceCallBackId(commandHandlerTools.HandlerResult);
+                SetupInformationSetForNonCheckingComplianceCallBackId(handlerResult);
         }
 
-        private CallBackCH GetCallBackCH(CommandHandlerTools commandHandlerData, CallbackQueryParser callbackQueryParser)
+        private CallBackCH GetCallBackCH(int direction)
         {
-            CallBackCH? commandHandler;
+            var target = (CallBackNavigationTarget)direction;
 
-            switch ((CallBackNavigationTarget)callbackQueryParser.Direction)
+            return target switch
             {
-                case CallBackNavigationTarget.None:
-                    commandHandler = new CommonCH(commandHandlerData, callbackQueryParser);
-                    break;
-                case CallBackNavigationTarget.Workout:
-                    commandHandler = new WorkoutCH(commandHandlerData, callbackQueryParser);
-                    break;
-                case CallBackNavigationTarget.Settings:
-                    commandHandler = new SettingsCH(commandHandlerData, callbackQueryParser);
-                    break;
-                case CallBackNavigationTarget.Admin:
-                    commandHandler = new AdminCH(commandHandlerData, callbackQueryParser);
-                    break;
-                default:
-                    throw new NotImplementedException($"Неожиданный CallBackNavigationTarget: {(CallBackNavigationTarget)callbackQueryParser.Direction}");
-            }
-
-            return commandHandler;
+                CallBackNavigationTarget.None => commonCH,
+                CallBackNavigationTarget.Workout => workoutCH,
+                CallBackNavigationTarget.Settings => settingsCH,
+                CallBackNavigationTarget.Admin => adminCH,
+                _ => throw new NotImplementedException(
+                         $"Неожиданный CallBackNavigationTarget: {target}")
+            };
         }
 
         private bool CheckingComplianceCallBackId(UserContext userContext, CallbackQueryParser callbackQueryParser)

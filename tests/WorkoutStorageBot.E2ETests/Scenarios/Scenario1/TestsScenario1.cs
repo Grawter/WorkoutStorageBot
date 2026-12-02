@@ -10,13 +10,14 @@ using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
+using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
+using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
+using WorkoutStorageBot.BusinessLogic.Helpers.Access;
+using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
-using WorkoutStorageBot.Core.Logging;
-using WorkoutStorageBot.Core.Repositories.Store;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
-using WorkoutStorageBot.Model.DTO.HandlerData;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 
@@ -55,10 +56,6 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        private readonly Mock<ICustomLoggerFactory> customLoggerFactoryMock;
-
-        private readonly Mock<ILogger> loggerMock;
-
         private readonly IContextKeeper contextKeeper;
 
         private readonly List<CoreHandler> handlers;
@@ -96,6 +93,11 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             secondExerciseNameOnSecondDayInSecondCycle = "222";
             firstExerciseNameOnFirstDayInThirdCycle = "311";
 
+            Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
+            Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock = new();
+            Mock<ILogger<PrimaryUpdateHandler>> primaryUpdateHandlerLoggerMock = new();
+            Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
+            
             dbConnection = new SqliteConnection("Data Source=:memory:");
             dbConnection.Open();
 
@@ -109,37 +111,32 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             entityContext.Database.OpenConnection();
             entityContext.Database.EnsureCreated();
 
+            contextKeeper = new DictionaryAdapterContextKeeper();
+
+            botResponseSenderMock = new();
+
             ConfigurationData configurationData = new ConfigurationData()
             {
                 DB = new DbSettings() { Database = "test" },
                 Bot = new BotSettings() { Token = "1" }
             };
 
-            contextKeeper = new DictionaryAdapterContextKeeper();
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
+            AccessChecker accessChecker = new AccessChecker(configurationManager);
 
-            botResponseSenderMock = new();
+            UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
+            LogsRepository logsRepository = new LogsRepository(entityContext);
 
-            customLoggerFactoryMock = new();
-
-            loggerMock = new();
-
-            customLoggerFactoryMock.Setup(x => x.CreateLogger<It.IsAnyType>()).Returns(loggerMock.Object);
-
-            CoreTools coreTools = new CoreTools()
-            {
-                ConfigurationData = configurationData,
-                Db = entityContext,
-                ContextKeeper = contextKeeper,
-                BotResponseSender = botResponseSenderMock.Object,
-                LoggerFactory = customLoggerFactoryMock.Object,
-            };
-
-            RepositoriesStore repositoriesStore = new RepositoriesStore(entityContext);
+            CommonCH commonCH = new CommonCH();
+            WorkoutCH workoutCH = new WorkoutCH(entityContext);
+            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, userInformationRepository);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, configurationManager);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper);
 
             handlers = new List<CoreHandler>()
             {
-                new PrimaryUpdateHandler(coreTools, repositoriesStore),
-                new UpdateHandler(coreTools, repositoriesStore),
+                new PrimaryUpdateHandler(primaryUpdateHandlerLoggerMock.Object, userInformationRepository, configurationManager, accessChecker, contextKeeper, botResponseSenderMock.Object),
+                new UpdateHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH),
             };
 
             commonTestsHelper = new CommonTestsHelper(botResponseSenderMock.Object, handlers, userName, userID, firstName);

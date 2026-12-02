@@ -6,125 +6,93 @@ using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
 using WorkoutStorageBot.Core.Consts;
 using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Core.Logging;
 using WorkoutStorageBot.Core.Manager;
+using WorkoutStorageBot.Core.Managers;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
-using WorkoutStorageBot.Model.DTO.HandlerData;
 
 namespace WorkoutStorageBot.Core.BotTools.Listener
 {
-    internal class BotListener : IDisposable
+    internal class BotListener
     {
+        private readonly ILogger logger;
         private readonly IServiceScopeFactory scopeFactory;
-
-        private readonly IContextKeeper contextKeeper;
-
+        private readonly CancellationManager cancellationManager;
         private readonly ITelegramBotClient botClient;
-
         private readonly IBotResponseSender botSender;
+        private readonly ConfigurationManager configurationManager;
 
-        private readonly ConfigurationData configurationData;
+        internal CancellationToken CancellationToken => this.cancellationManager.CancellationToken;
 
-        private readonly CancellationTokenSource cancellationTokenSource;
-
-        internal CancellationToken CancellationToken => cancellationTokenSource.Token;
-
-        public BotListener(IServiceScopeFactory scopeFactory,
-                           IContextKeeper contextKeeper,
+        public BotListener(ILogger<BotListener> logger,
+                           IServiceScopeFactory scopeFactory,
+                           CancellationManager cancellationManager,
                            ITelegramBotClient botClient,
                            IBotResponseSender botSender,
-                           ConfigurationData configurationData)
+                           ConfigurationManager configurationManager
+                           )
         {
+            this.cancellationManager = cancellationManager;
+            this.logger = logger;
             this.scopeFactory = scopeFactory;
-            this.contextKeeper = contextKeeper;
             this.botClient = botClient;
             this.botSender = botSender;
-
-            this.configurationData = configurationData;
-            ConfigurationManager.SetCensorToConfigurationData(this.configurationData, false);
-
-            cancellationTokenSource = new CancellationTokenSource();
+            this.configurationManager = configurationManager;
         }
 
         internal async Task StartListen()
         {
-            using IServiceScope scope = scopeFactory.CreateScope();
+            using IServiceScope scope = this.scopeFactory.CreateScope();
 
-            ILogger logger = GetLoggerOnScope(scope);
+            User bot = await this.botClient.GetMe(this.CancellationToken);
 
-            User bot = await botClient.GetMe(CancellationToken);
-
-            if (configurationData.DB.EnsureCreated)
+            if (this.configurationManager.IsNeedEnsureCreated)
                 await EnsureCreatedDBAsync(scope);
 
-            logger.LogInformation(EventIDHelper.GetNextEventId(CommonConsts.EventNames.StartingBot), $"Телеграм бот @{bot.Username} запущен");
+            this.logger.LogInformation(EventIDHelper.GetNextEventId(CommonConsts.EventNames.StartingBot), $"Телеграм бот @{bot.Username} запущен");
 
             ReceiverOptions receiverOptions = new ReceiverOptions()
             {
-                AllowedUpdates = configurationData.Bot.IsSupportOnlyKnownTypes 
+                AllowedUpdates = this.configurationManager.IsSupportOnlyKnownTypes 
                     ? [UpdateType.Message, UpdateType.CallbackQuery]
                     : Array.Empty<UpdateType>(), // receive all update types except ChatMember related updates
                 DropPendingUpdates = true,
             };
 
-            botClient.StartReceiving(updateHandler: HandleUpdateAsync,
-                                     errorHandler: HandleErrorAsync,
-                                     receiverOptions: receiverOptions,
-                                     cancellationToken: CancellationToken);
-        }
-
-        internal void StopListen()
-        {
-            if (!cancellationTokenSource.IsCancellationRequested)
-            {
-                cancellationTokenSource.Cancel();
-            }
+            this.botClient.StartReceiving(updateHandler: HandleUpdateAsync,
+                                          errorHandler: HandleErrorAsync,
+                                          receiverOptions: receiverOptions,
+                                          cancellationToken: this.CancellationToken);
         }
 
         private async Task HandleUpdateAsync(ITelegramBotClient botClient, Update update, CancellationToken cancellationToken)
         {
-            using IServiceScope scope = scopeFactory.CreateScope();
+            using IServiceScope scope = this.scopeFactory.CreateScope();
 
-            EntityContext db = scope.ServiceProvider.GetRequiredService<EntityContext>();
-            ICustomLoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ICustomLoggerFactory>();
+            UpdateManager updateManager = scope.ServiceProvider.GetRequiredService<UpdateManager>();
 
-            CoreTools coreTools = new CoreTools()
-            {
-                ConfigurationData = configurationData,
-                Db = db,
-                ContextKeeper = contextKeeper,
-                BotResponseSender = botSender,
-                LoggerFactory = loggerFactory,
-            };
-
-            CoreManager coreManager = new CoreManager(coreTools);
-
-            await coreManager.ProcessUpdate(update, StopListen, cancellationToken);
+            await updateManager.ProcessUpdate(update, cancellationToken);
         }
 
         private async Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, CancellationToken cancellationToken)
         {
             try
             {
-                using IServiceScope scope = scopeFactory.CreateScope();
-
-                ILogger logger = GetLoggerOnScope(scope);
+                using IServiceScope scope = this.scopeFactory.CreateScope();
 
                 EventId eventId = EventIDHelper.GetNextEventIdThreadSafe(CommonConsts.EventNames.Critical);
 
-                logger.LogCritical(eventId, exception, "Отключение бота после необработанной ошибки");
+                this.logger.LogCritical(eventId, exception, "Отключение бота после необработанной ошибки");
 
                 string exMessage = exception.ToString();
 
                 if (exMessage.Length > CoreConsts.Log.ShowLimit)
                     exMessage = $"{exMessage.Substring(0, CoreConsts.Log.ShowLimit - 3)}...";
 
-                if (configurationData.Notifications.NotifyOwnersAboutCriticalErrors)
-                    await botSender.SendSimpleMassiveNotification(configurationData.Bot.OwnersChatIDs, 
+                if (this.configurationManager.NotifyOwnersAboutCriticalErrors)
+                    await this.botSender.SendSimpleMassiveNotification(this.configurationManager.OwnersChatIDs, 
                                                                   @$"!!!Необработанная ошибка!!!:
 ======================
 {exMessage}",
@@ -132,28 +100,14 @@ namespace WorkoutStorageBot.Core.BotTools.Listener
             }
             finally
             {
-                StopListen();
+                cancellationManager.Cancel();
             }
-        }
-
-        private ILogger GetLoggerOnScope(IServiceScope scope)
-        {
-            ICustomLoggerFactory loggerFactory = scope.ServiceProvider.GetRequiredService<ICustomLoggerFactory>();
-            ILogger logger = loggerFactory.CreateLogger<BotListener>();
-
-            return logger;
         }
 
         private async Task EnsureCreatedDBAsync(IServiceScope scope)
         {
             EntityContext db = scope.ServiceProvider.GetRequiredService<EntityContext>();
-            await db.Database.EnsureCreatedAsync(CancellationToken);
-        }
-
-        public void Dispose()
-        {
-            StopListen();
-            cancellationTokenSource.Dispose();
+            await db.Database.EnsureCreatedAsync(this.CancellationToken);
         }
     }
 }

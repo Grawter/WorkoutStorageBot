@@ -3,7 +3,7 @@ using WorkoutStorageBot.BusinessLogic.Context.Session;
 
 namespace WorkoutStorageBot.BusinessLogic.Context.Global
 {
-    internal class MemoryCacheAdapterContextKeeper : IContextKeeper
+    internal class MemoryCacheAdapterContextKeeper : IContextKeeper, IDisposable
     {
         public MemoryCacheAdapterContextKeeper()
         {
@@ -36,5 +36,10 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global
 
         IEnumerable<long> IContextKeeper.GetAllKeys()
             => memoryCacheContextStore.Keys.Cast<long>();
+
+        public void Dispose()
+        {
+            memoryCacheContextStore.Dispose();
+        }
     }
 }

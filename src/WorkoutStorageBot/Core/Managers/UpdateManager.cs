@@ -1,54 +1,66 @@
 ﻿using Microsoft.Extensions.Logging;
 using Telegram.Bot.Types;
+using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
+using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Helpers.Updates;
 using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Core.Consts;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Core.Repositories.Store;
+using WorkoutStorageBot.Core.Managers;
 using WorkoutStorageBot.Core.Sender;
-using WorkoutStorageBot.Model.DTO.HandlerData;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
-using WorkoutStorageBot.Model.DTO.Log;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.Core.Manager
 {
-    internal class CoreManager
+    internal class UpdateManager
     {
-        internal CoreManager(CoreTools coreTools)
-        {
-            this.coreTools = coreTools;
+        private readonly ILogger logger;
+        private readonly CancellationManager cancellationManager;
+        private readonly UserInformationRepository userInformationRepository;
+        private readonly List<CoreHandler> handlers;
+        private readonly IBotResponseSender botResponseSender;
+        private readonly ConfigurationManager configurationManager;
+        private readonly AccessChecker accessChecker;
 
-            this.repositoriesStore = new RepositoriesStore(this.coreTools.Db);
+        public UpdateManager(ILogger<UpdateManager> logger,
+                             CancellationManager cancellationManager,
+                             UserInformationRepository userInformationRepository,
+                             PrimaryUpdateHandler primaryUpdateHandler,
+                             UpdateHandler updateHandler,
+                             IBotResponseSender botResponseSender,
+                             ConfigurationManager configurationManager,
+                             AccessChecker accessChecker
+                             )
+        {
+            this.logger = logger;
+
+            this.cancellationManager = cancellationManager;
+
+            this.userInformationRepository = userInformationRepository;
 
             this.handlers = new List<CoreHandler>()
             {
-                new PrimaryUpdateHandler(this.coreTools, this.repositoriesStore),
-                new UpdateHandler(this.coreTools, this.repositoriesStore),
+                primaryUpdateHandler,
+                updateHandler,
             };
 
-            this.logger = this.coreTools.LoggerFactory.CreateLogger<CoreManager>();
+            this.botResponseSender = botResponseSender;
+
+            this.configurationManager = configurationManager;
+
+            this.accessChecker = accessChecker;
         }
 
-        private readonly CoreTools coreTools;
-
-        private readonly RepositoriesStore repositoriesStore;
-
-        private readonly List<CoreHandler> handlers;
-
-        private readonly ILogger logger;
-
-        private IBotResponseSender BotResponseSender => coreTools.BotResponseSender;
-
-        internal async Task ProcessUpdate(Update update, Action stopAppMethod, CancellationToken cancellationToken)
+        internal async Task ProcessUpdate(Update update, CancellationToken cancellationToken)
         {
             try
             {
-                await StartProcess(update, stopAppMethod, cancellationToken);
+                await StartProcess(update, cancellationToken);
             }
             catch (OperationCanceledException ex)
             {
@@ -60,7 +72,7 @@ namespace WorkoutStorageBot.Core.Manager
             }
         }
 
-        private async Task StartProcess(Update update, Action stopAppMethod, CancellationToken cancellationToken)
+        private async Task StartProcess(Update update, CancellationToken cancellationToken)
         {
             HandlerResult handlerResult = new HandlerResult()
             {
@@ -76,11 +88,11 @@ namespace WorkoutStorageBot.Core.Manager
                     if (authorizedHandlerResult.InformationSet == null)
                         throw new InvalidOperationException($"{nameof(authorizedHandlerResult.IsNeedSendResponse)} is {authorizedHandlerResult.IsNeedSendResponse}, but {nameof(authorizedHandlerResult.InformationSet)} is null");
 
-                    await BotResponseSender.SendResponse(authorizedHandlerResult.ShortUpdateInfo.ChatId, authorizedHandlerResult.InformationSet, authorizedHandlerResult.CurrentUserContext, cancellationToken);
+                    await botResponseSender.SendResponse(authorizedHandlerResult.ShortUpdateInfo.ChatId, authorizedHandlerResult.InformationSet, authorizedHandlerResult.CurrentUserContext, cancellationToken);
                 }
 
                 if (handlerResult.IsNeedStopBot)
-                    await StopApp(TimeSpan.FromSeconds(2), stopAppMethod, cancellationToken);
+                    await StopApp(TimeSpan.FromSeconds(2), cancellationToken);
 
                 if (handlerResult.IsNeedStopFurtherProcessing)
                     return;
@@ -95,7 +107,7 @@ namespace WorkoutStorageBot.Core.Manager
 
             await LogRuntimeError(updateInfo, eventId, ex, cancellationToken);
 
-            if (this.coreTools.ConfigurationData.Notifications.NotifyOwnersAboutRuntimeErrors)
+            if (this.configurationManager.NotifyOwnersAboutRuntimeErrors)
                 await NotifyOwnersAboutError(ex, eventId, cancellationToken);
         }
 
@@ -105,27 +117,24 @@ namespace WorkoutStorageBot.Core.Manager
             {
                 long userId = shortUpdateInfo.User.Id;
 
-                logger.Log(LogLevel.Error,
-                           eventId,
-                           new LogData() { TelegramUserId = userId },
-                           ex,
-                           LogFormatter.SimpleFormatter);
+                using (this.logger.BeginScope("{TelegramUserId}", userId))
+                {
+                    this.logger.LogError(eventId, ex, "12");
+                }
 
                 // не отправлять EventID, если нет доступа у пользователя
                 if (shortUpdateInfo.ChatId > 0 && await IsNeedSendEventIdToUser(userId, cancellationToken))
-                    await BotResponseSender.SendSimpleNotification(shortUpdateInfo.ChatId, $"Ошибка обработки. EventId: {eventId.Id}", cancellationToken);
+                    await botResponseSender.SendSimpleNotification(shortUpdateInfo.ChatId, $"Ошибка обработки. EventId: {eventId.Id}", cancellationToken);
             }
             else
-                logger.LogError(eventId, ex, null);
+                logger.LogError(eventId, ex, string.Empty);
         }
 
         private async Task<bool> IsNeedSendEventIdToUser(long userId, CancellationToken cancellationToken)
         {
-            AdminWrapper adminWrapper = this.repositoriesStore.InitRepository(x => new AdminWrapper(x, coreTools.ConfigurationData, coreTools.LoggerFactory));
+            UserInformation? userInformation = await userInformationRepository.GetUserInformationWithoutTracking(userId, cancellationToken);
 
-            UserInformation? userInformation = await adminWrapper.GetUserInformationWithoutTracking(userId, cancellationToken);
-
-            return userInformation != null && adminWrapper.UserHasAccess(userInformation);
+            return userInformation != null && accessChecker.UserHasAccess(userInformation);
         }
 
         private async Task NotifyOwnersAboutError(Exception ex, EventId eventId, CancellationToken cancellationToken)
@@ -135,14 +144,14 @@ namespace WorkoutStorageBot.Core.Manager
             if (exMessage.Length > CoreConsts.Log.ShowLimit)
                 exMessage = $"{exMessage.Substring(0, CoreConsts.Log.ShowLimit)}...";
 
-            await this.BotResponseSender.SendSimpleMassiveNotification(this.coreTools.ConfigurationData.Bot.OwnersChatIDs,
+            await this.botResponseSender.SendSimpleMassiveNotification(this.configurationManager.OwnersChatIDs,
                                                                        @$"Ошибка во время исполнения. EventID: {eventId.Id}
 ======================
 {exMessage}",
                                                                        cancellationToken);
         }
 
-        private async Task StopApp(TimeSpan timeSpan, Action stopAppMethod, CancellationToken cancellationToken)
+        private async Task StopApp(TimeSpan timeSpan, CancellationToken cancellationToken)
         {
             if (timeSpan.TotalSeconds < 2)
                 timeSpan = TimeSpan.FromSeconds(2);
@@ -151,7 +160,7 @@ namespace WorkoutStorageBot.Core.Manager
 
             await Task.Delay(timeSpan, cancellationToken);
 
-            stopAppMethod.Invoke();
+            this.cancellationManager.Cancel();
         }
     }
 }
