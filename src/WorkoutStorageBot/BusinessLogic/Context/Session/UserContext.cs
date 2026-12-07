@@ -1,4 +1,5 @@
-﻿using WorkoutStorageBot.BusinessLogic.Enums;
+﻿using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
+using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Helpers.Crypto;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 
@@ -16,11 +17,9 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
 
         internal Navigation Navigation { get; }
 
-        internal LimitsManager LimitsManager { get; }
-
         internal string CallBackId { get; private set; } = string.Empty;
 
-        internal UserContext(DTOUserInformation userInformation, Roles currentRoles = Roles.User, bool isEnableLimit = true)
+        internal UserContext(DTOUserInformation userInformation, Roles currentRoles = Roles.User)
         {
             UserInformation = userInformation;
 
@@ -31,8 +30,6 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
             DataManager = new();
 
             Navigation = new();
-
-            LimitsManager = new(isEnableLimit);
         }
 
         internal void SetNewActiveCycleForce(DTOCycle cycle)

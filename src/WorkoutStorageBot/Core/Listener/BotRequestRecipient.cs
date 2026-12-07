@@ -15,7 +15,7 @@ using WorkoutStorageBot.Model.AppContext;
 
 namespace WorkoutStorageBot.Core.BotTools.Listener
 {
-    internal class BotListener
+    internal class BotRequestRecipient
     {
         private readonly ILogger logger;
         private readonly IServiceScopeFactory scopeFactory;
@@ -26,7 +26,7 @@ namespace WorkoutStorageBot.Core.BotTools.Listener
 
         internal CancellationToken CancellationToken => this.cancellationManager.CancellationToken;
 
-        public BotListener(ILogger<BotListener> logger,
+        public BotRequestRecipient(ILogger<BotRequestRecipient> logger,
                            IServiceScopeFactory scopeFactory,
                            CancellationManager cancellationManager,
                            ITelegramBotClient botClient,
@@ -42,7 +42,7 @@ namespace WorkoutStorageBot.Core.BotTools.Listener
             this.configurationManager = configurationManager;
         }
 
-        internal async Task StartListen()
+        internal async Task StartReceiving()
         {
             using IServiceScope scope = this.scopeFactory.CreateScope();
 

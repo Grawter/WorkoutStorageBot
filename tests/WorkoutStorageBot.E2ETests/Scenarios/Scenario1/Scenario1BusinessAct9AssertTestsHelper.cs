@@ -1,6 +1,7 @@
 ﻿using FluentAssertions;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -12,7 +13,10 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 {
     internal class Scenario1BusinessAct9AssertsTestsHelper : BaseAssertsBusinessActsAssertsHelper
     {
+        private readonly ILimitsKeeper limitsKeeper;
+
         internal Scenario1BusinessAct9AssertsTestsHelper(IContextKeeper contextKeeper,
+                                                         ILimitsKeeper limitsKeeper,
                                                          EntityContext entityContext,
                                                          string userName,
                                                          long userID,
@@ -25,6 +29,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
                     firstName,
                     userInformationID)
         {
+            this.limitsKeeper = limitsKeeper;
         }
 
         internal async Task AssertAct1(List<HandlerResult> handlerResults)
@@ -83,6 +88,10 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             firstParam.Value.Should().Be("Account");
 
             AssertBaseUpdateHandlerResult(updateHandlerResult);
+
+            // Прокидываем руками лимит, чтобы далее протестить, что при удалении юзера его лимиты удаляться
+            await limitsKeeper.SetUserTimeLimit(userID, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+            (await limitsKeeper.HasSomeTimeLimitsByUser(userID, TestContext.Current.CancellationToken)).Should().BeTrue();
         }
 
         internal async Task AssertAct3(List<HandlerResult> handlerResults)
@@ -99,6 +108,8 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             UserContext? userContext = contextKeeper.GetContext(userID);
             userContext.Should().BeNull();
+
+            (await limitsKeeper.HasSomeTimeLimitsByUser(userID, TestContext.Current.CancellationToken)).Should().BeFalse();
 
             AssertBasePrimatyHandlerResult(handlerResults);
 

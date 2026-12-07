@@ -1,6 +1,6 @@
 ﻿using WorkoutStorageBot.BusinessLogic.Context.Session;
 
-namespace WorkoutStorageBot.BusinessLogic.Context.Global
+namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
 {
     internal interface IContextKeeper
     {

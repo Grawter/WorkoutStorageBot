@@ -21,7 +21,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Buttons
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             ButtonsFactory emptyBF = new EmptyBF(userContext);
 
@@ -46,7 +46,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Buttons
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             ButtonsFactory horizontalButtonsMoreThanExpectedBF = new HorizontalButtonsMoreThanExpectedTestBF(userContext);
 
@@ -65,7 +65,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Buttons
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             ButtonsFactory verticalButtonsMoreThanExpectedBF = new VerticalButtonsMoreThanExpectedTestBF(userContext);
             
@@ -88,7 +88,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Buttons
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             ButtonsFactory horizontalAndVerticalButtonsMoreThanExpectedBF = new HorizontalAndVerticalButtonsMoreThanExpectedTestBF(userContext);
 

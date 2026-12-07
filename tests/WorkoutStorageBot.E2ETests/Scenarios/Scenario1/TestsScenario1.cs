@@ -8,7 +8,8 @@ using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler.Context;
@@ -57,6 +58,8 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
         private readonly IContextKeeper contextKeeper;
+
+        private readonly ILimitsKeeper limitsKeeper;
 
         private readonly List<CoreHandler> handlers;
 
@@ -112,30 +115,33 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             entityContext.Database.EnsureCreated();
 
             contextKeeper = new DictionaryAdapterContextKeeper();
+            
 
             botResponseSenderMock = new();
 
             ConfigurationData configurationData = new ConfigurationData()
             {
                 DB = new DbSettings() { Database = "test" },
-                Bot = new BotSettings() { Token = "1" }
+                Bot = new BotSettings() { Token = "1", IsNeedLimits = true }
             };
 
             ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
             AccessChecker accessChecker = new AccessChecker(configurationManager);
+
+            limitsKeeper = new DictionaryLimitsKeeper(configurationManager);
 
             UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
             LogsRepository logsRepository = new LogsRepository(entityContext);
 
             CommonCH commonCH = new CommonCH();
             WorkoutCH workoutCH = new WorkoutCH(entityContext);
-            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, userInformationRepository);
-            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, configurationManager);
+            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, limitsKeeper, userInformationRepository);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager);
             TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper);
 
             handlers = new List<CoreHandler>()
             {
-                new PrimaryUpdateHandler(primaryUpdateHandlerLoggerMock.Object, userInformationRepository, configurationManager, accessChecker, contextKeeper, botResponseSenderMock.Object),
+                new PrimaryUpdateHandler(primaryUpdateHandlerLoggerMock.Object, userInformationRepository, accessChecker, contextKeeper, limitsKeeper, botResponseSenderMock.Object),
                 new UpdateHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH),
             };
 
@@ -1006,6 +1012,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         private async Task ExecuteAndAssertBusinessAct9()
         {
             Scenario1BusinessAct9AssertsTestsHelper scenario1BusinessAct9AssertTestsHelper = new Scenario1BusinessAct9AssertsTestsHelper(contextKeeper,
+                                                                                                                                         limitsKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,

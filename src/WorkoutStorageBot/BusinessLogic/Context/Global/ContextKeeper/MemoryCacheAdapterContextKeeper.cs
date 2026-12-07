@@ -1,7 +1,7 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 
-namespace WorkoutStorageBot.BusinessLogic.Context.Global
+namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
 {
     internal class MemoryCacheAdapterContextKeeper : IContextKeeper, IDisposable
     {

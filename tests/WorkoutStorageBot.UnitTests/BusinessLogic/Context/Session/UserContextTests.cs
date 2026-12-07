@@ -15,7 +15,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation()
                                                                    .WithDTOCycleByDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             DTOCycle? oldCycle = userContext.ActiveCycle;
 
@@ -41,7 +41,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             string oldCallBackId = userContext.CallBackId;
 

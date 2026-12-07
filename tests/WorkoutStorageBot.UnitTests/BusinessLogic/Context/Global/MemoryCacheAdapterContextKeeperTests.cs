@@ -1,5 +1,6 @@
 ﻿using FluentAssertions;
 using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.UnitTests.Builders;
@@ -34,7 +35,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User);
 
             IContextKeeper context = new MemoryCacheAdapterContextKeeper();
 
@@ -55,7 +56,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User);
 
             IContextKeeper context = new MemoryCacheAdapterContextKeeper();
 
@@ -78,7 +79,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User);
 
             IContextKeeper context = new MemoryCacheAdapterContextKeeper();
 

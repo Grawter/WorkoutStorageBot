@@ -1,7 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 
-namespace WorkoutStorageBot.BusinessLogic.Context.Global
+namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
 {
     internal class DictionaryAdapterContextKeeper : IContextKeeper
     {
@@ -10,7 +10,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global
             contextStore = new ConcurrentDictionary<long, UserContext>();
         }
 
-        ConcurrentDictionary<long, UserContext> contextStore;
+        private readonly ConcurrentDictionary<long, UserContext> contextStore;
 
         bool IContextKeeper.HasContext(long userID)
             => contextStore.ContainsKey(userID);

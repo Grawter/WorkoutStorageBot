@@ -16,7 +16,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Extensions
 
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
 
-            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.Admin, false);
+            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.Admin);
             
             // Act
             bool isAdmin = userContext.IsAdmin();
@@ -33,7 +33,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Extensions
 
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
 
-            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, WorkoutStorageBot.BusinessLogic.Enums.Roles.User);
             
             // Act
             bool isAdmin = userContext.IsAdmin();

@@ -5,7 +5,8 @@ using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -38,6 +39,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
         private readonly Mock<IContextKeeper> contextKeeperMock;
 
+        private readonly Mock<ILimitsKeeper> limitsKeeperMock;
+
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
         private readonly UserInformationRepository userInformationRepository;
@@ -66,6 +69,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                                    .Build();
 
             contextKeeperMock = new();
+            limitsKeeperMock = new();
             botResponseSenderMock = new();
 
             configurationManagerLoggerMock = new();
@@ -83,7 +87,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
-            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
             DTOCycle DTOCycle = builder.TestCycle.ToDTOCycle(DTOCurrentUser);
             userContext.DataManager.SetCurrentDomain(DTOCycle);
             DTODay DTODay = builder.TestDay.ToDTODay(DTOCycle);
@@ -107,7 +111,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             direction = 2;
 
-            settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, userInformationRepository);
+            settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, limitsKeeperMock.Object, userInformationRepository);
         }
 
         [Fact]
@@ -428,7 +432,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     CallbackQueryParser = callbackQueryParser,
                 };
 
-                SettingsCH settingsCHLocal = new SettingsCH(entityContext, configurationManagerLocal, contextKeeperMock.Object, userInformationRepository);
+                SettingsCH settingsCHLocal = new SettingsCH(entityContext, configurationManagerLocal, contextKeeperMock.Object, limitsKeeperMock.Object, userInformationRepository);
 
                 // Act
                 await settingsCHLocal.Process(callBackCHTools, TestContext.Current.CancellationToken);
@@ -1556,12 +1560,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         }
 
         [Theory]
-        [InlineData("Other", false)]
-        [InlineData("Export/Excel", false)]
-        [InlineData("Export/Excel", true)]
-        [InlineData("Export/JSON", false)]
-        [InlineData("Export/JSON", true)]
-        public async Task GetInformationSet_WithPeriodSubDirection_ShouldReturnExpectedIInformationSet(string operation, bool withResultSExercise)
+        [InlineData("Other", false, false)]
+        [InlineData("Other", false, true)]
+        [InlineData("Export/Excel", false, false)]
+        [InlineData("Export/Excel", true, false)]
+        [InlineData("Export/Excel", false, true)]
+        [InlineData("Export/Excel", true, true)]
+        [InlineData("Export/JSON", false, false)]
+        [InlineData("Export/JSON", true, false)]
+        [InlineData("Export/JSON", false, true)]
+        [InlineData("Export/JSON", true, true)]
+        public async Task GetInformationSet_WithPeriodSubDirection_ShouldReturnExpectedIInformationSet(string operation, bool withResultsExercise, bool hasStopLimit)
         {
             // Arrange
             string subDirection = "Period";
@@ -1586,25 +1595,42 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             }
             else
             {
-                if (withResultSExercise)
+                if (hasStopLimit)
                 {
-                    builder.WithResultExercise();
+                    limitsKeeperMock.Setup(x => x.GetUserTimeLimit(commandHandlerTools.HandlerResult.CurrentUserContext.UserInformation.UserId, "Export", It.IsAny<CancellationToken>()))
+                                    .Returns(Task.FromResult<DateTime?>(DateTime.MaxValue));
 
                     // Act
                     await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
-                    InformationSet.Message.Should().Be(@$"Тренировки успешно экспортированы!");
-                }
-                else
-                {
-                    // Act
-                    await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
-
-                    InformationSet.Message.Should().Be(@$"Отсутствуют результаты для экспорта
+                    InformationSet.Message.Should().Be(@$"Следующее выполнение этой операции будет доступно 23:59:59 31.12.9999)
 ======================
 
 Выберите интересующую настройку
 ");
+                }
+                else
+                {
+                    if (withResultsExercise)
+                    {
+                        builder.WithResultExercise();
+
+                        // Act
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
+
+                        InformationSet.Message.Should().Be(@$"Тренировки успешно экспортированы!");
+                    }
+                    else
+                    {
+                        // Act
+                        await settingsCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
+
+                        InformationSet.Message.Should().Be(@$"Отсутствуют результаты для экспорта
+======================
+
+Выберите интересующую настройку
+");
+                    }
                 }
 
                 // Assert

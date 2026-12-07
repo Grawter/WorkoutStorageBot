@@ -6,7 +6,8 @@ using NLog;
 using NLog.Extensions.Hosting;
 using Telegram.Bot;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
@@ -30,7 +31,7 @@ namespace WorkoutStorageBot.Application
 
                 IHostApplicationLifetime hostApplicationLifetime = host.Services.GetRequiredService<IHostApplicationLifetime>();
                 CancellationManager cancellationManager = host.Services.GetRequiredService<CancellationManager>();
-                BotListener botListener = host.Services.GetRequiredService<BotListener>();
+                BotRequestRecipient botRequestRecipient = host.Services.GetRequiredService<BotRequestRecipient>();
 
                 hostApplicationLifetime.ApplicationStopping.Register(() =>
                 {
@@ -42,7 +43,7 @@ namespace WorkoutStorageBot.Application
                     hostApplicationLifetime.StopApplication();
                 });
 
-                await botListener.StartListen();
+                await botRequestRecipient.StartReceiving();
                 await host.RunAsync();
             }
             catch (Exception ex)
@@ -75,16 +76,11 @@ namespace WorkoutStorageBot.Application
                        .UseNLog()
                        .ConfigureServices((context, serviceCollection) =>
                        {
-                           serviceCollection.AddDbContext<EntityContext>(options => options.UseSqlite(configurationData.DB.ConnectionString)
-                                                                                           .EnableSensitiveDataLogging(false));
+                           AddStorageDataToolsToDI(serviceCollection, configurationData);
 
-                           serviceCollection.AddSingleton<IContextKeeper>(_ => GetContextKeeper(configurationData.Bot.IsNeedCacheContext));
+                           AddConfigurationHelpersToDI(serviceCollection, configurationData);
 
-                           serviceCollection.AddSingleton<ConfigurationManager>(sp => new ConfigurationManager(sp.GetRequiredService<ILogger<ConfigurationManager>>(), 
-                                                                                                               configurationData));
-                           serviceCollection.AddSingleton<AccessChecker>();
-
-                           AddCoreAppToolsToDI(serviceCollection);
+                           AddCoreLogicToolsToDI(serviceCollection);
 
                            AddTelegramToolsToDI(serviceCollection, configurationData.Bot.Token);
 
@@ -97,11 +93,25 @@ namespace WorkoutStorageBot.Application
                        .Build();
         }
 
-        private static void AddCoreAppToolsToDI(IServiceCollection serviceCollection)
+        private static void AddStorageDataToolsToDI(IServiceCollection serviceCollection, ConfigurationData configurationData)
+        {
+            serviceCollection.AddDbContext<EntityContext>(options => options.UseSqlite(configurationData.DB.ConnectionString)
+                                                                                           .EnableSensitiveDataLogging(false));
+            serviceCollection.AddSingleton<IContextKeeper>(_ => GetContextKeeper(configurationData.Bot.IsNeedCacheContext));
+
+            serviceCollection.AddSingleton<ILimitsKeeper, DictionaryLimitsKeeper>();
+        }
+
+        private static void AddConfigurationHelpersToDI(IServiceCollection serviceCollection, ConfigurationData configurationData)
+        {
+            serviceCollection.AddSingleton<ConfigurationManager>(sp => new ConfigurationManager(sp.GetRequiredService<ILogger<ConfigurationManager>>(),
+                                                                                                configurationData));
+            serviceCollection.AddSingleton<AccessChecker>();
+        }
+
+        private static void AddCoreLogicToolsToDI(IServiceCollection serviceCollection)
         {
             serviceCollection.AddSingleton<CancellationManager>();
-
-            serviceCollection.AddSingleton<BotListener>();
 
             serviceCollection.AddScoped<UpdateManager>();
         }
@@ -124,6 +134,7 @@ namespace WorkoutStorageBot.Application
             });
 
             serviceCollection.AddSingleton<IBotResponseSender, BotResponseSender>();
+            serviceCollection.AddSingleton<BotRequestRecipient>();
         }
 
         private static void AddRepositoriesToDI(IServiceCollection serviceCollection)

@@ -16,7 +16,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Buttons
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
             DTOUserInformation DTOUserInformation = DTOModelBuilder.DTOTestUserInformation;
-            UserContext userContext = new UserContext(DTOUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOUserInformation, Roles.User);
 
             // Act
             ButtonsFactory someBF = ButtonsStorage.GetButtonsFactory(ButtonsSet.None, userContext);

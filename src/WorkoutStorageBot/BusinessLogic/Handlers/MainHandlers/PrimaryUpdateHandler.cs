@@ -1,9 +1,9 @@
 ﻿using Microsoft.Extensions.Logging;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Context.StepStore;
 using WorkoutStorageBot.BusinessLogic.Enums;
@@ -27,23 +27,21 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
     {
         private readonly ILogger logger;
         private readonly UserInformationRepository userInformationRepository;
-        private readonly IContextKeeper contextKeeper;
-        private readonly ConfigurationManager configurationManager;
         private readonly AccessChecker accessChecker;
+        private readonly IContextKeeper contextKeeper;
         private readonly IBotResponseSender botResponseSender;
 
         public PrimaryUpdateHandler(ILogger<PrimaryUpdateHandler> logger,
                                     UserInformationRepository userInformationRepository,
-                                    ConfigurationManager configurationManager,
                                     AccessChecker accessChecker,
                                     IContextKeeper contextKeeper,
+                                    ILimitsKeeper limitsKeeper,
                                     IBotResponseSender botResponseSender
                                     ) 
             : base()
         {
             this.logger = logger;
             this.userInformationRepository = userInformationRepository;
-            this.configurationManager = configurationManager;
             this.accessChecker = accessChecker;
             this.contextKeeper = contextKeeper;
             this.botResponseSender = botResponseSender;
@@ -113,7 +111,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             DTOUserInformation DTOCurrentUser = userInformation.ToDTOUserInformation();
 
-            UserContext userContext = new UserContext(DTOCurrentUser, currentRoles, this.configurationManager.IsNeedLimits);
+            UserContext userContext = new UserContext(DTOCurrentUser, currentRoles);
 
             this.contextKeeper.SetContext(user.Id, userContext);
 
@@ -127,7 +125,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             if (userInformation != null)
                 return userInformation;
 
-            if (!configurationManager.WhiteListIsEnable)
+            if (!accessChecker.WhiteListIsEnable)
             {
                 userInformation = await this.userInformationRepository.CreateNewUserInformation(user, cancellationToken);
 

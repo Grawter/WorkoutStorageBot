@@ -6,7 +6,7 @@ using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -63,7 +63,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
 
             Update update = new Update();
 
@@ -1869,7 +1869,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         private CommandHandlerTools GetLocalCommandHandlerTools()
         {
             DTOUserInformation localDTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext localUserContext = new UserContext(localDTOCurrentUser, Roles.User | Roles.Admin);
 
             Update update = new Update();
 

@@ -2,7 +2,8 @@
 using Microsoft.IO;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -54,18 +55,21 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
         private EntityContext Db { get; }
         private ConfigurationManager ConfigurationManager { get; }
         private IContextKeeper ContextKeeper { get; }
+        private ILimitsKeeper LimitsKeeper { get; }
         private UserInformationRepository UserInformationRepository { get; }
 
         public SettingsCH(EntityContext entityContext,
-                            ConfigurationManager configurationManager,
-                            IContextKeeper contextKeeper,
-                            UserInformationRepository userInformationRepository
-                            ) 
+                          ConfigurationManager configurationManager,
+                          IContextKeeper contextKeeper,
+                          ILimitsKeeper limitsKeeper,
+                          UserInformationRepository userInformationRepository
+                          ) 
             : base()
         {
             this.Db = entityContext;
             this.ConfigurationManager = configurationManager;
             this.ContextKeeper = contextKeeper;
+            this.LimitsKeeper = limitsKeeper;
             this.UserInformationRepository = userInformationRepository;
         }
 
@@ -973,7 +977,8 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
                 UserInformation currentUser = await this.UserInformationRepository.GetRequiredUserInformation(currentUserContext.UserInformation.UserId, cancellationToken);
                 await this.UserInformationRepository.DeleteAccount(currentUser, cancellationToken);
-                
+                await this.LimitsKeeper.RemoveAllUserLimits(currentUser.UserId, cancellationToken);
+
                 buttonsSets = (ButtonsSet.None, ButtonsSet.None);
                 responseTextBuilder = new ResponseTextBuilder("Аккаунт успешно удалён");
             }
@@ -1037,12 +1042,16 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Settings, ButtonsSet.Main);
 
+            long userId = currentUserContext.UserInformation.UserId;
+
             IInformationSet result;
 
-            if (currentUserContext.LimitsManager.HasBlockByTimeLimit("Export", out DateTime endLimitDateTime))
+            DateTime? endLimitDateTime = await LimitsKeeper.GetUserTimeLimit(userId, "Export", cancellationToken);
+
+            if (endLimitDateTime != null && endLimitDateTime.Value > DateTime.UtcNow)
             {
                 responseTextBuilder =
-                    new ResponseTextBuilder($"Следующее выполнение этой операции будет доступно {endLimitDateTime.ToString(CommonConsts.Common.DateTimeFormatHoursFirst)})",
+                    new ResponseTextBuilder($"Следующее выполнение этой операции будет доступно {endLimitDateTime.Value.ToString(CommonConsts.Common.DateTimeFormatHoursFirst)})",
                                             "Выберите интересующую настройку");
 
                 result = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -1060,7 +1069,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                     return result;
                 }
 
-                currentUserContext.LimitsManager.AddOrUpdateTimeLimit("Export", DateTime.Now.AddHours(6));
+                await LimitsKeeper.SetUserTimeLimit(userId, "Export", TimeSpan.FromHours(6), cancellationToken);
 
                 RecyclableMemoryStream recyclableMemoryStream;
 

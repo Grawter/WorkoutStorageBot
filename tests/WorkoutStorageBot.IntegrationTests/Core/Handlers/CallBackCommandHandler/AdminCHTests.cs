@@ -4,7 +4,8 @@ using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -30,6 +31,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         private readonly EntityContext entityContext;
 
         private readonly Mock<IContextKeeper> contextKeeperMock;
+        private readonly Mock<ILimitsKeeper> limitsKeeperMock;
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
@@ -50,6 +52,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                                    .Build();
 
             contextKeeperMock = new();
+            limitsKeeperMock = new();
             botResponseSenderMock = new();
 
             Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
@@ -84,7 +87,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             direction = 3;
 
-            adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, configurationManager);
+            adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager);
         }
 
         [Fact]
@@ -678,7 +681,7 @@ TestLog2
 
 Выберите интересующее действие
 ");
-            CurrentUserContext.LimitsManager.IsEnableLimit.Should().BeFalse();
+            limitsKeeperMock.Object.IsNeedLimits.Should().BeFalse();
 
             InformationSet.ButtonsSets.Should().Be((ButtonsSet.Admin, ButtonsSet.Main));
             InformationSet.ParseMode.Should().Be(ParseMode.Html);

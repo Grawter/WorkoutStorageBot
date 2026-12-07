@@ -9,6 +9,12 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Access
     {
         private readonly ConfigurationManager configurationManager;
 
+        internal bool WhiteListIsEnable
+        {
+            get => configurationManager.WhiteListIsEnable;
+            set => configurationManager.WhiteListIsEnable = value;
+        }
+
         public AccessChecker(ConfigurationManager configurationManager) 
         {
             this.configurationManager = configurationManager;

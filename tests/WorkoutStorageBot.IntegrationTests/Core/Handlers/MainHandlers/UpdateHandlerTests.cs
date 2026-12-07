@@ -5,7 +5,8 @@ using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -32,11 +33,14 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private readonly Mock<IContextKeeper> contextKeeperMock;
 
+        private readonly Mock<ILimitsKeeper> limitsKeeperMock;
+
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
         public UpdateHandlerTests()
         {
             contextKeeperMock = new();
+            limitsKeeperMock = new();
             botResponseSenderMock = new();
         }
     
@@ -194,8 +198,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
             CommonCH commonCH = new CommonCH();
             WorkoutCH workoutCH = new WorkoutCH(entityContext);
-            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, userInformationRepository);
-            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, configurationManager);
+            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, limitsKeeperMock.Object, userInformationRepository);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager);
             TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object);
 
             UpdateHandler updateHandler = new UpdateHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH);
@@ -275,7 +279,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             entityContext.Should().NotBeNull();
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
             userContext.GenerateNewCallBackId();
             
             return userContext;

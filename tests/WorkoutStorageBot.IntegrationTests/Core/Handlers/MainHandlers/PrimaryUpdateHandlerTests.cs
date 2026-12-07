@@ -4,7 +4,8 @@ using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -28,6 +29,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private readonly Mock<IContextKeeper> contextKeeperMock;
 
+        private readonly Mock<ILimitsKeeper> limitsKeeperMock;
+
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
         private readonly Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock;
@@ -37,6 +40,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
         public PrimaryUpdateHandlerTests()
         {
             contextKeeperMock = new();
+            limitsKeeperMock = new();
             botResponseSenderMock = new();
 
             configurationManagerLoggerMock = new();
@@ -301,9 +305,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
             PrimaryUpdateHandler primaryUpdateHandler = new PrimaryUpdateHandler(primaryUpdateHandlerLoggerMock.Object,
                                                                                  userInformationRepository,
-                                                                                 configurationManager,
                                                                                  accessChecker,
                                                                                  contextKeeperMock.Object,
+                                                                                 limitsKeeperMock.Object,
                                                                                  botResponseSenderMock.Object);
 
             return primaryUpdateHandler;
@@ -356,7 +360,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             entityContext.ThrowIfNull();
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
-            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin, false);
+            UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
 
             contextKeeperMock.Setup(x => x.HasContext(DTOCurrentUser.UserId)).Returns(true);
             contextKeeperMock.Setup(x => x.GetContext(DTOCurrentUser.UserId)).Returns(userContext);

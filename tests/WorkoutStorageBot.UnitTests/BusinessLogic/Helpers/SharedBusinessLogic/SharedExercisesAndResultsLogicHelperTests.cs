@@ -29,7 +29,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
 
             DTOModelBuilder.DTOTestDay.Exercises = DTOExercises;
 
-            UserContext userContext = new UserContext(DTOModelBuilder.DTOTestUserInformation, Roles.User, false);
+            UserContext userContext = new UserContext(DTOModelBuilder.DTOTestUserInformation, Roles.User);
 
             // Act
             IEnumerable<int> allUserExercisesIDs = SharedExercisesAndResultsLogicHelper.GetAllUserExercisesIds(userContext);

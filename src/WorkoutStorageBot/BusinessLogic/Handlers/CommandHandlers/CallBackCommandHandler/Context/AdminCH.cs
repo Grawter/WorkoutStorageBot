@@ -4,7 +4,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Context.Global;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -46,11 +47,13 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
         private ILogger Logger { get; }
         private LogsRepository LogsRepository { get; }
         private IContextKeeper ContextKeeper { get; }
+        private ILimitsKeeper LimitsKeeper { get; }
         private ConfigurationManager ConfigurationManager { get; }
 
         public AdminCH(ILogger<AdminCH> logger, 
                        LogsRepository logsRepository,
                        IContextKeeper contextKeeper,
+                       ILimitsKeeper LimitsKeeper,
                        ConfigurationManager configurationManager
                        ) 
             : base()
@@ -58,6 +61,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             this.Logger = logger;
             this.LogsRepository = logsRepository;
             this.ContextKeeper = contextKeeper;
+            this.LimitsKeeper = LimitsKeeper;
             this.ConfigurationManager = configurationManager;
         }
 
@@ -290,10 +294,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
         {
             UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
 
-            currentUserContext.LimitsManager.ChangeLimitsMode(this.Logger);
+            LimitsKeeper.IsNeedLimits = !LimitsKeeper.IsNeedLimits;
 
             ResponseTextBuilder responseTextBuilder =
-                new ResponseTextBuilder($"Режим использования лимитов переключён в: {currentUserContext.LimitsManager.IsEnableLimit.ToString().AddBold()}",
+                new ResponseTextBuilder($"Режим использования лимитов переключён в: {LimitsKeeper.IsNeedLimits.ToString().AddBold()}",
                 "Выберите интересующее действие");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 

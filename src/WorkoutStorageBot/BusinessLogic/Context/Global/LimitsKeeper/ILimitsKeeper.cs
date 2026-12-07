@@ -1,0 +1,13 @@
+﻿namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
+{
+    internal interface ILimitsKeeper
+    {
+        bool IsNeedLimits { get; set; }
+
+        Task<bool> HasSomeTimeLimitsByUser(long userId, CancellationToken cancellationToken);
+        Task<bool> HasBlockByTimeLimit(long userId, string limitName, CancellationToken cancellationToken);
+        Task<DateTime?> GetUserTimeLimit(long userId, string limitName, CancellationToken cancellationToken);
+        Task SetUserTimeLimit(long userId, string limitName, TimeSpan duration, CancellationToken cancellationToken);
+        Task RemoveAllUserLimits(long userId, CancellationToken cancellationToken);
+    }
+}
