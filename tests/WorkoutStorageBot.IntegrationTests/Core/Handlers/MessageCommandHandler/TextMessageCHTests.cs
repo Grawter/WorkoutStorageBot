@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
@@ -14,6 +13,7 @@ using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHa
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.BusinessLogic.Repositories;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
@@ -69,7 +69,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             commandHandlerTools = new CommandHandlerTools()
             {
-                HandlerResult = new UpdateHandlerResult()
+                HandlerResult = new MainRouterHandlerResult()
                 {
                     CurrentUserContext = userContext,
                     Update = update,
@@ -1875,7 +1875,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             CommandHandlerTools localCommandHandlerTools = new CommandHandlerTools()
             {
-                HandlerResult = new UpdateHandlerResult()
+                HandlerResult = new MainRouterHandlerResult()
                 {
                     CurrentUserContext = localUserContext,
                     Update = update,

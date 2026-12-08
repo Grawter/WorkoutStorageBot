@@ -2,12 +2,12 @@
 using FluentAssertions.Specialized;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context;
 using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
@@ -54,7 +54,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             commandHandlerTools = new CommandHandlerTools()
             {
-                HandlerResult = new UpdateHandlerResult()
+                HandlerResult = new MainRouterHandlerResult()
                 {
                     CurrentUserContext = userContext,
                     Update = update,

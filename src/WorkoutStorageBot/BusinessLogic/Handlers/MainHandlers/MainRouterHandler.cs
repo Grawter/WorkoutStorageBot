@@ -13,7 +13,7 @@ using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 
 namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 {
-    internal class UpdateHandler : CoreHandler
+    internal class MainRouterHandler : UpdateHandler
     {
         private readonly CommonCH commonCH;
         private readonly WorkoutCH workoutCH;
@@ -21,7 +21,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
         private readonly AdminCH adminCH;
         private readonly TextMessageCH textMessageCH;
 
-        public UpdateHandler(CommonCH commonCH, 
+        public MainRouterHandler(CommonCH commonCH, 
                              WorkoutCH workoutCH,
                              SettingsCH settingsCH,
                              AdminCH adminCH,
@@ -38,26 +38,26 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
         internal override async Task<HandlerResult> Process(HandlerResult handlerResult, CancellationToken cancellationToken)
         {
-            UpdateHandlerResult updateHandlerResult = CreateUpdateHandlerResult((AuthorizedHandlerResult)handlerResult);
+            MainRouterHandlerResult mainRouterHandlerResult = CreateMainRouterHandlerResult((AuthorizedHandlerResult)handlerResult);
 
-            switch (updateHandlerResult.ShortUpdateInfo.UpdateType)
+            switch (mainRouterHandlerResult.ShortUpdateInfo.UpdateType)
             {
                 case UpdateType.Message:
-                    await ProcessMessage(updateHandlerResult, cancellationToken);
+                    await ProcessMessage(mainRouterHandlerResult, cancellationToken);
                     break;
                 case UpdateType.CallbackQuery:
-                    await ProcessCallbackQuery(updateHandlerResult, cancellationToken);
+                    await ProcessCallbackQuery(mainRouterHandlerResult, cancellationToken);
                     break;
                 default:
-                    throw new NotImplementedException($"Неожиданный UpdateType: {updateHandlerResult.ShortUpdateInfo.UpdateType}");
+                    throw new NotImplementedException($"Неожиданный UpdateType: {mainRouterHandlerResult.ShortUpdateInfo.UpdateType}");
             }
 
-            return updateHandlerResult;
+            return mainRouterHandlerResult;
         }
 
-        private UpdateHandlerResult CreateUpdateHandlerResult(AuthorizedHandlerResult authorizedHandlerResult)
+        private MainRouterHandlerResult CreateMainRouterHandlerResult(AuthorizedHandlerResult authorizedHandlerResult)
         {
-            return new UpdateHandlerResult()
+            return new MainRouterHandlerResult()
             {
                 Update = authorizedHandlerResult.Update,
                 CurrentUserContext = authorizedHandlerResult.CurrentUserContext,
@@ -65,14 +65,14 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             };
         }
 
-        private async Task ProcessMessage(UpdateHandlerResult handlerResult, CancellationToken cancellationToken)
+        private async Task ProcessMessage(MainRouterHandlerResult handlerResult, CancellationToken cancellationToken)
         {
             TextMessageCH commandHandler = textMessageCH;
 
             await commandHandler.Process(handlerResult, cancellationToken);
         }
 
-        private async Task ProcessCallbackQuery(UpdateHandlerResult handlerResult, CancellationToken cancellationToken)
+        private async Task ProcessCallbackQuery(MainRouterHandlerResult handlerResult, CancellationToken cancellationToken)
         {
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser(handlerResult.ShortUpdateInfo.Data);
 

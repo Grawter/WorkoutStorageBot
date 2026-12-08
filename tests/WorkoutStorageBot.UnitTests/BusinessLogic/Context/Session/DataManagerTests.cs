@@ -1,8 +1,8 @@
 ﻿using FluentAssertions;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.Interfaces;
 using WorkoutStorageBot.UnitTests.Builders;

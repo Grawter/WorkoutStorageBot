@@ -1,6 +1,5 @@
 ﻿using FluentAssertions;
-using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.Core.Consts;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageModels.Entities.Core.Logging;
 
@@ -196,7 +195,7 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             long? telegramId = 1;
             string context = "MyApp.Services.UserService";
             // Сообщение длиной, больше чем CoreConsts.Log.ConvertLimit (+ 5)
-            string message = new string('C', CoreConsts.Log.ShowLimit + 5);
+            string message = new string('C', CommonConsts.Log.ShowLimit + 5);
 
             Log log = CreateLog(id,
                                 level,
@@ -212,7 +211,7 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             string result = LogFormatter.ConvertLogToStr(log, maxLength);
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{telegramId}] [UserService]:{Environment.NewLine}{new string('C', CoreConsts.Log.ShowLimit)}...");
+            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{telegramId}] [UserService]:{Environment.NewLine}{new string('C', CommonConsts.Log.ShowLimit)}...");
         }
 
         [Fact]

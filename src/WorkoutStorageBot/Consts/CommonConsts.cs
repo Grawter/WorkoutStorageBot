@@ -1,4 +1,4 @@
-﻿namespace WorkoutStorageBot.BusinessLogic.Consts
+﻿namespace WorkoutStorageBot.Consts
 {
     internal class CommonConsts
     {
@@ -86,6 +86,11 @@
 
             internal const string InputFormatExerciseResultFreeResult = @"Формат общего ввода: [Свободная запись до 80 символов].
 Пример ввода: Пробежка 10 км/1.25 ч.";
+        }
+
+        internal class Log
+        {
+            internal const int ShowLimit = 1500;
         }
     }
 }

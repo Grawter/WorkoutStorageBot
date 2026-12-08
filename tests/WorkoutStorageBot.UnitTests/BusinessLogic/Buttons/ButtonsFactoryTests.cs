@@ -3,9 +3,9 @@ using Telegram.Bot.Types.ReplyMarkups;
 using WorkoutStorageBot.BusinessLogic.Buttons.Abstraction;
 using WorkoutStorageBot.BusinessLogic.Buttons.Factories;
 using WorkoutStorageBot.BusinessLogic.Buttons.Factories.TestFactories;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.UnitTests.Builders;
 

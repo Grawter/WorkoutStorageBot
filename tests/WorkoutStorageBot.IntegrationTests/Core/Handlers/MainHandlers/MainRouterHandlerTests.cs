@@ -25,7 +25,7 @@ using WorkoutStorageBot.UnitTests.Helpers;
 
 namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 {
-    public class UpdateHandlerTests : IDisposable
+    public class MainRouterHandlerTests : IDisposable
     {
         private EntityContextBuilder? builder;
 
@@ -37,7 +37,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
-        public UpdateHandlerTests()
+        public MainRouterHandlerTests()
         {
             contextKeeperMock = new();
             limitsKeeperMock = new();
@@ -55,12 +55,12 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
         [InlineData("CallbackQuery", "Settings", false)]
         [InlineData("CallbackQuery", "Admin", true)]
         [InlineData("CallbackQuery", "Admin", false)]
-        public async Task Process_ByUpdateHandler_ShouldReturnExpectedHandlerResult(string updateType, string? subUpdateType = null, bool? checkingComplianceCallBackId = null)
+        public async Task Process_ByMainRouterHandler_ShouldReturnExpectedHandlerResult(string updateType, string? subUpdateType = null, bool? checkingComplianceCallBackId = null)
         {
             // Arrange
             InitEntityContext();
 
-            UpdateHandler updateHandler = GetUpdateHandler();
+            MainRouterHandler mainRouterHandler = GetMainRouterHandler();
 
             int userID = 1;
             string firstName = "TestFirstName";
@@ -72,7 +72,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
             ShortUpdateInfo updateInfo = (ShortUpdateInfo)UpdatesHelper.GetUpdateInfo(update);
 
-            UpdateHandlerResult startHandlerResult = new UpdateHandlerResult()
+            MainRouterHandlerResult startHandlerResult = new MainRouterHandlerResult()
             {
                 Update = update,
                 CurrentUserContext = userContext,
@@ -82,7 +82,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             if (updateType == "EditedMessageQuery")
             {
                 // Act
-                Func<Task> func = async () => await updateHandler.Process(startHandlerResult, TestContext.Current.CancellationToken);
+                Func<Task> func = async () => await mainRouterHandler.Process(startHandlerResult, TestContext.Current.CancellationToken);
 
                 ExceptionAssertions<NotImplementedException> exceptionAssertions = await func.Should().ThrowAsync<NotImplementedException>();
                 exceptionAssertions.WithMessage($"Неожиданный UpdateType: {updateInfo.UpdateType}");
@@ -90,76 +90,76 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             else
             {
                 // Act
-                HandlerResult handlerResult = await updateHandler.Process(startHandlerResult, TestContext.Current.CancellationToken);
+                HandlerResult handlerResult = await mainRouterHandler.Process(startHandlerResult, TestContext.Current.CancellationToken);
 
                 // Assert
                 builder.Should().NotBeNull();
 
                 handlerResult.IsNeedStopFurtherProcessing.Should().BeFalse();
 
-                handlerResult.Should().BeOfType<UpdateHandlerResult>();
+                handlerResult.Should().BeOfType<MainRouterHandlerResult>();
 
-                UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResult;
+                MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResult;
 
-                updateHandlerResult.IsNeedSendResponse.Should().BeTrue();
+                mainRouterHandlerResult.IsNeedSendResponse.Should().BeTrue();
 
-                updateHandlerResult.CurrentUserContext.Should().NotBeNull();
-                updateHandlerResult.CurrentUserContext.UserInformation.Id = builder.TestUserInformation.Id;
-                updateHandlerResult.CurrentUserContext.UserInformation.UserId = builder.TestUserInformation.UserId;
-                updateHandlerResult.CurrentUserContext.UserInformation.Username = builder.TestUserInformation.Username;
+                mainRouterHandlerResult.CurrentUserContext.Should().NotBeNull();
+                mainRouterHandlerResult.CurrentUserContext.UserInformation.Id = builder.TestUserInformation.Id;
+                mainRouterHandlerResult.CurrentUserContext.UserInformation.UserId = builder.TestUserInformation.UserId;
+                mainRouterHandlerResult.CurrentUserContext.UserInformation.Username = builder.TestUserInformation.Username;
 
-                updateHandlerResult.InformationSet.Should().NotBeNull();
+                mainRouterHandlerResult.InformationSet.Should().NotBeNull();
 
-                updateHandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+                mainRouterHandlerResult.CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
 
-                updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-                updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+                mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+                mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
                 if (checkingComplianceCallBackId.HasValue && !checkingComplianceCallBackId.Value)
                 {
-                    updateHandlerResult.InformationSet.Message.Should().Be(@$"Действие не может быть выполнено, т.к. информация устарела
+                    mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Действие не может быть выполнено, т.к. информация устарела
 ======================
 
 Для продолжения работы используйте действия, предложенные ниже
 ");
-                    updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
+                    mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
 
-                    updateHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                    mainRouterHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
                 }
                 else if (updateType == "MessageQuery")
                 {
-                    updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий раздел");
-                    updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
+                    mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий раздел");
+                    mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
                 }
                 else
                 {
                     if (subUpdateType == "None")
                     {
-                        updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий раздел");
-                        updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
+                        mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий раздел");
+                        mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
 
-                        updateHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                        mainRouterHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
                     }
                     else if (subUpdateType == "Workout")
                     {
-                        updateHandlerResult.InformationSet.Message.Should().Be(@$"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {builder.TestCycle.Name.AddBoldAndQuotes()}");
-                        updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysListWithLastWorkout, ButtonsSet.Main));
+                        mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Выберите тренировочный день или посмотрите предыдущие результаты из цикла {builder.TestCycle.Name.AddBoldAndQuotes()}");
+                        mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysListWithLastWorkout, ButtonsSet.Main));
 
-                        updateHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                        mainRouterHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
                     }
                     else if (subUpdateType == "Settings")
                     {
-                        updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки");
-                        updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Settings, ButtonsSet.Main));
+                        mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки");
+                        mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Settings, ButtonsSet.Main));
 
-                        updateHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.Settings);
+                        mainRouterHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.Settings);
                     }
                     else if (subUpdateType == "Admin")
                     {
-                        updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующее действие с админкой");
-                        updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Admin, ButtonsSet.Main));
+                        mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующее действие с админкой");
+                        mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Admin, ButtonsSet.Main));
 
-                        updateHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+                        mainRouterHandlerResult.CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
                     }
                 }
             }
@@ -175,13 +175,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
                                        .Build();
         }
 
-        private UpdateHandler GetUpdateHandler()
+        private MainRouterHandler GetMainRouterHandler()
         {
             entityContext.Should().NotBeNull();
 
             Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
             Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock = new();
-            Mock<ILogger<PrimaryUpdateHandler>> primaryUpdateHandlerLoggerMock = new();
+            Mock<ILogger<AuthHandler>> authHandlerLoggerMock = new();
             Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
 
             ConfigurationData configurationData = new ConfigurationData()
@@ -202,9 +202,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager);
             TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object);
 
-            UpdateHandler updateHandler = new UpdateHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH);
+            MainRouterHandler mainRouterHandler = new MainRouterHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH);
 
-            return updateHandler;
+            return mainRouterHandler;
         }
 
         private Update GetUpdate(int userID, string firstName, string userName, string updateType, string? subUpdateType, bool? checkingComplianceCallBackId, string callBackID)

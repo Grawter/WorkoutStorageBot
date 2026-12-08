@@ -13,6 +13,7 @@ using WorkoutStorageBot.BusinessLogic.Helpers.CallbackQueryParser;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic;
 using WorkoutStorageBot.BusinessLogic.Repositories;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
@@ -199,7 +200,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             int countActiveUserContexts = this.ContextKeeper.UserContextsCount;
 
             ResponseTextBuilder responseTextBuilder = 
-                new ResponseTextBuilder(@$"[{DateTime.Now.ToString(Consts.CommonConsts.Common.DateTimeFormatHoursFirst)}]: {countActiveUserContexts.ToString().AddBold()}",
+                new ResponseTextBuilder(@$"[{DateTime.Now.ToString(CommonConsts.Common.DateTimeFormatHoursFirst)}]: {countActiveUserContexts.ToString().AddBold()}",
                 "Выберите интересующее действие с пользователями");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);
 

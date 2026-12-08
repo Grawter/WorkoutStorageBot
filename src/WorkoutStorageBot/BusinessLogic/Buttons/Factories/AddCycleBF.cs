@@ -1,6 +1,6 @@
 ﻿using WorkoutStorageBot.BusinessLogic.Buttons.Abstraction;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
+using WorkoutStorageBot.Consts;
 
 namespace WorkoutStorageBot.BusinessLogic.Buttons.Factories
 {

@@ -1,7 +1,7 @@
 ﻿using Telegram.Bot.Types.ReplyMarkups;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Model.Interfaces;
 

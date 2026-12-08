@@ -1,12 +1,11 @@
 ﻿using Microsoft.Extensions.Logging;
 using Telegram.Bot.Types;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
 using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Helpers.Updates;
 using WorkoutStorageBot.BusinessLogic.Repositories;
-using WorkoutStorageBot.Core.Consts;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Core.Managers;
@@ -22,7 +21,7 @@ namespace WorkoutStorageBot.Core.Manager
         private readonly ILogger logger;
         private readonly CancellationManager cancellationManager;
         private readonly UserInformationRepository userInformationRepository;
-        private readonly List<CoreHandler> handlers;
+        private readonly List<UpdateHandler> handlers;
         private readonly IBotResponseSender botResponseSender;
         private readonly ConfigurationManager configurationManager;
         private readonly AccessChecker accessChecker;
@@ -30,8 +29,8 @@ namespace WorkoutStorageBot.Core.Manager
         public UpdateManager(ILogger<UpdateManager> logger,
                              CancellationManager cancellationManager,
                              UserInformationRepository userInformationRepository,
-                             PrimaryUpdateHandler primaryUpdateHandler,
-                             UpdateHandler updateHandler,
+                             AuthHandler authHandler,
+                             MainRouterHandler mainRouterHandler,
                              IBotResponseSender botResponseSender,
                              ConfigurationManager configurationManager,
                              AccessChecker accessChecker
@@ -43,10 +42,10 @@ namespace WorkoutStorageBot.Core.Manager
 
             this.userInformationRepository = userInformationRepository;
 
-            this.handlers = new List<CoreHandler>()
+            this.handlers = new List<UpdateHandler>()
             {
-                primaryUpdateHandler,
-                updateHandler,
+                authHandler,
+                mainRouterHandler,
             };
 
             this.botResponseSender = botResponseSender;
@@ -79,7 +78,7 @@ namespace WorkoutStorageBot.Core.Manager
                 Update = update,
             };
 
-            foreach (CoreHandler handler in handlers)
+            foreach (UpdateHandler handler in handlers)
             {
                 handlerResult = await handler.Process(handlerResult, cancellationToken);
 
@@ -141,8 +140,8 @@ namespace WorkoutStorageBot.Core.Manager
         {
             string exMessage = ex.ToString();
 
-            if (exMessage.Length > CoreConsts.Log.ShowLimit)
-                exMessage = $"{exMessage.Substring(0, CoreConsts.Log.ShowLimit)}...";
+            if (exMessage.Length > CommonConsts.Log.ShowLimit)
+                exMessage = $"{exMessage.Substring(0, CommonConsts.Log.ShowLimit)}...";
 
             await this.botResponseSender.SendSimpleMassiveNotification(this.configurationManager.OwnersChatIDs,
                                                                        @$"Ошибка во время исполнения. EventID: {eventId.Id}

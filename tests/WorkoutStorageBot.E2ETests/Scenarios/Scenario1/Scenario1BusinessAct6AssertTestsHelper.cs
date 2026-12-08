@@ -54,15 +54,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Settings, ButtonsSet.Main));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Settings, ButtonsSet.Main));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct2(List<HandlerResult> handlerResults)
@@ -75,15 +75,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для циклов");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycles, ButtonsSet.Settings));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для циклов");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycles, ButtonsSet.Settings));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct3(List<HandlerResult> handlerResults)
@@ -96,15 +96,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий цикл");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.CyclesList, ButtonsSet.SettingCycles));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий цикл");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.CyclesList, ButtonsSet.SettingCycles));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct4(List<HandlerResult> handlerResults)
@@ -117,15 +117,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для цикла {secondCycleName.AddBoldAndQuotes()}");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycle, ButtonsSet.CyclesList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для цикла {secondCycleName.AddBoldAndQuotes()}");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycle, ButtonsSet.CyclesList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct5(List<HandlerResult> handlerResults)
@@ -138,15 +138,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для дней из цикла {secondCycleName.AddBoldAndQuotes()}");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDays, ButtonsSet.SettingCycle));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для дней из цикла {secondCycleName.AddBoldAndQuotes()}");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDays, ButtonsSet.SettingCycle));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct6(List<HandlerResult> handlerResults)
@@ -159,15 +159,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий день из цикла {secondCycleName.AddBoldAndQuotes()}");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий день из цикла {secondCycleName.AddBoldAndQuotes()}");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct7(List<HandlerResult> handlerResults)
@@ -180,15 +180,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для дня {secondDayNameInSecondCycle.AddBoldAndQuotes()} ({secondCycleName.AddBold()})");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для дня {secondDayNameInSecondCycle.AddBoldAndQuotes()} ({secondCycleName.AddBold()})");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct8(List<HandlerResult> handlerResults)
@@ -205,15 +205,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Введите новое название для дня {secondDayNameInSecondCycle.AddBoldAndQuotes()}");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.SettingDay));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Введите новое название для дня {secondDayNameInSecondCycle.AddBoldAndQuotes()}");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.SettingDay));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct9(List<HandlerResult> handlerResults)
@@ -230,19 +230,19 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"Название дня сохранено!
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Название дня сохранено!
 ======================
 
 Выберите интересующую настройку для указанного дня
 ");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }  
 
         internal async Task AssertAct10(List<HandlerResult> handlerResults)
@@ -261,19 +261,19 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"День {"22ToDelete".AddBoldAndQuotes()} был добавлен в архив
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"День {"22ToDelete".AddBoldAndQuotes()} был добавлен в архив
 ======================
 
 Выберите интересующий день из цикла {secondCycleName.AddBoldAndQuotes()}
 ");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct11(List<HandlerResult> handlerResults)
@@ -286,15 +286,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для дней из цикла {secondCycleName.AddBoldAndQuotes()}");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDays, ButtonsSet.SettingCycle));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для дней из цикла {secondCycleName.AddBoldAndQuotes()}");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDays, ButtonsSet.SettingCycle));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct12(List<HandlerResult> handlerResults)
@@ -307,15 +307,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"Выберите интересующий раздел");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Выберите интересующий раздел");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct13(List<HandlerResult> handlerResults)
@@ -328,15 +328,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий архив для разархивирования");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ArchiveList, ButtonsSet.Settings));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий архив для разархивирования");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ArchiveList, ButtonsSet.Settings));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct14(List<HandlerResult> handlerResults)
@@ -355,15 +355,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите архивный день для разархивирования");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ArchiveDaysList, ButtonsSet.ArchiveList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите архивный день для разархивирования");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ArchiveDaysList, ButtonsSet.ArchiveList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct15(List<HandlerResult> handlerResults)
@@ -382,15 +382,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"{"22ToDelete".AddBoldAndQuotes()} разархивирован!");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ArchiveList, ButtonsSet.Settings));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"{"22ToDelete".AddBoldAndQuotes()} разархивирован!");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ArchiveList, ButtonsSet.Settings));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct16(List<HandlerResult> handlerResults)
@@ -403,15 +403,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для дня {"22ToDelete".AddBoldAndQuotes()} ({secondCycleName.AddBold()})");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для дня {"22ToDelete".AddBoldAndQuotes()} ({secondCycleName.AddBold()})");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct17(List<HandlerResult> handlerResults)
@@ -427,23 +427,23 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"Вы уверены?
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Вы уверены?
 ======================
 
 <b>Удаление дня приведёт к полной и безвозвратной потере информации о ваших тренировках в этом дне</b>
 ");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ConfirmDelete, ButtonsSet.SettingDay));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().HaveCount(1);
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ConfirmDelete, ButtonsSet.SettingDay));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().HaveCount(1);
 
-            KeyValuePair<string, string> firstParam = updateHandlerResult.InformationSet.AdditionalParameters.First();
+            KeyValuePair<string, string> firstParam = mainRouterHandlerResult.InformationSet.AdditionalParameters.First();
             firstParam.Key.Should().Be("DomainType");
             firstParam.Value.Should().Be("Day");
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct18(List<HandlerResult> handlerResults)
@@ -459,19 +459,19 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"День {"22ToDelete".AddBoldAndQuotes()} удалён!
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"День {"22ToDelete".AddBoldAndQuotes()} удалён!
 ======================
 
 Выберите интересующий день из цикла {secondCycleName.AddBoldAndQuotes()}
 ");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.DaysList, ButtonsSet.SettingDays));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct19(List<HandlerResult> handlerResults)
@@ -484,15 +484,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для дня {firstDayNameInSecondCycle.AddBoldAndQuotes()} ({secondCycleName.AddBold()})");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующую настройку для дня {firstDayNameInSecondCycle.AddBoldAndQuotes()} ({secondCycleName.AddBold()})");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingDay, ButtonsSet.DaysList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct20(List<HandlerResult> handlerResults)
@@ -508,15 +508,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"Выберите цикл, в который хотите перенести день {firstDayNameInSecondCycle.AddBoldAndQuotes()}");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ReplaceToCycle, ButtonsSet.SettingDay));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Выберите цикл, в который хотите перенести день {firstDayNameInSecondCycle.AddBoldAndQuotes()}");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ReplaceToCycle, ButtonsSet.SettingDay));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct21(List<HandlerResult> handlerResults)
@@ -532,19 +532,19 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"День {firstDayNameInSecondCycle.AddBoldAndQuotes()} перенесён в цикл {firstCycleName.AddBoldAndQuotes()}
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"День {firstDayNameInSecondCycle.AddBoldAndQuotes()} перенесён в цикл {firstCycleName.AddBoldAndQuotes()}
 ======================
 
 Выберите интересующую настройку для цикла {secondCycleName.AddBoldAndQuotes()}
 ");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycle, ButtonsSet.CyclesList));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycle, ButtonsSet.CyclesList));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct22(List<HandlerResult> handlerResults)
@@ -557,15 +557,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для циклов");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycles, ButtonsSet.Settings));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки для циклов");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.SettingCycles, ButtonsSet.Settings));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct23(List<HandlerResult> handlerResults)
@@ -578,15 +578,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий раздел");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующий раздел");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Main, ButtonsSet.None));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
     }
 }

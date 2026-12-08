@@ -58,16 +58,16 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
         {
             handlerResults.Should().HaveCount(2);
 
-            PrimaryHandlerResult primaryHandlerResult = (PrimaryHandlerResult)handlerResults[0];
-            primaryHandlerResult.InformationSet.Should().BeNull();
-            primaryHandlerResult.IsNewContext.Should().BeFalse();
-            primaryHandlerResult.IsNeedStopFurtherProcessing.Should().BeFalse();
+            AuthHandlerResult authHandlerResult = (AuthHandlerResult)handlerResults[0];
+            authHandlerResult.InformationSet.Should().BeNull();
+            authHandlerResult.IsNewContext.Should().BeFalse();
+            authHandlerResult.IsNeedStopFurtherProcessing.Should().BeFalse();
         }
 
-        protected void AssertBaseUpdateHandlerResult(UpdateHandlerResult updateHandlerResult)
+        protected void AssertBaseMainRouterHandlerResult(MainRouterHandlerResult mainRouterHandlerResult)
         {
-            updateHandlerResult.IsNeedSendResponse.Should().BeTrue();
-            updateHandlerResult.IsNeedStopFurtherProcessing.Should().BeFalse();
+            mainRouterHandlerResult.IsNeedSendResponse.Should().BeTrue();
+            mainRouterHandlerResult.IsNeedStopFurtherProcessing.Should().BeFalse();
         }
     }
 }

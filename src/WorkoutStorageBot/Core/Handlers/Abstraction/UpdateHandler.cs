@@ -2,7 +2,7 @@
 
 namespace WorkoutStorageBot.Core.Handlers.Abstraction
 {
-    internal abstract class CoreHandler
+    internal abstract class UpdateHandler
     {
         internal abstract Task<HandlerResult> Process(HandlerResult handlerResult, CancellationToken cancellationToken);
     }

@@ -5,8 +5,7 @@ using Telegram.Bot.Polling;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.Core.Consts;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Core.Manager;
 using WorkoutStorageBot.Core.Managers;
@@ -88,8 +87,8 @@ namespace WorkoutStorageBot.Core.BotTools.Listener
 
                 string exMessage = exception.ToString();
 
-                if (exMessage.Length > CoreConsts.Log.ShowLimit)
-                    exMessage = $"{exMessage.Substring(0, CoreConsts.Log.ShowLimit - 3)}...";
+                if (exMessage.Length > CommonConsts.Log.ShowLimit)
+                    exMessage = $"{exMessage.Substring(0, CommonConsts.Log.ShowLimit - 3)}...";
 
                 if (this.configurationManager.NotifyOwnersAboutCriticalErrors)
                     await this.botSender.SendSimpleMassiveNotification(this.configurationManager.OwnersChatIDs, 

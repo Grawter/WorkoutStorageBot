@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.Interfaces;
@@ -234,11 +235,11 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
         {
             IDTODomain? domain = domainType switch
             {
-                Consts.CommonConsts.DomainsAndEntities.Cycle
+                CommonConsts.DomainsAndEntities.Cycle
                     => CurrentCycle,
-                Consts.CommonConsts.DomainsAndEntities.Day
+                CommonConsts.DomainsAndEntities.Day
                     => CurrentDay,
-                Consts.CommonConsts.DomainsAndEntities.Exercise
+                CommonConsts.DomainsAndEntities.Exercise
                     => CurrentExercise,
                 _ => throw new NotImplementedException($"Неожиданный domainTyped: {domainType}")
             };

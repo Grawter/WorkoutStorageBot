@@ -7,7 +7,6 @@ using System.Diagnostics;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 using WorkoutStorageBot.Application.Configuration;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
@@ -16,6 +15,7 @@ using WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageCommandHan
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
 using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Repositories;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.AppContext;
@@ -61,7 +61,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
         private readonly ILimitsKeeper limitsKeeper;
 
-        private readonly List<CoreHandler> handlers;
+        private readonly List<UpdateHandler> handlers;
 
         private readonly CommonTestsHelper commonTestsHelper;
 
@@ -98,7 +98,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
             Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock = new();
-            Mock<ILogger<PrimaryUpdateHandler>> primaryUpdateHandlerLoggerMock = new();
+            Mock<ILogger<AuthHandler>> authHandlerLoggerMock = new();
             Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
             
             dbConnection = new SqliteConnection("Data Source=:memory:");
@@ -139,10 +139,10 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager);
             TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper);
 
-            handlers = new List<CoreHandler>()
+            handlers = new List<UpdateHandler>()
             {
-                new PrimaryUpdateHandler(primaryUpdateHandlerLoggerMock.Object, userInformationRepository, accessChecker, contextKeeper, limitsKeeper, botResponseSenderMock.Object),
-                new UpdateHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH),
+                new AuthHandler(authHandlerLoggerMock.Object, userInformationRepository, accessChecker, contextKeeper, limitsKeeper, botResponseSenderMock.Object),
+                new MainRouterHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH),
             };
 
             commonTestsHelper = new CommonTestsHelper(botResponseSenderMock.Object, handlers, userName, userID, firstName);

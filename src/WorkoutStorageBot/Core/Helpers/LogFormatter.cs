@@ -1,5 +1,4 @@
-﻿using WorkoutStorageBot.BusinessLogic.Consts;
-using WorkoutStorageBot.Core.Consts;
+﻿using WorkoutStorageBot.Consts;
 using WorkoutStorageModels.Entities.Core.Logging;
 
 namespace WorkoutStorageBot.Core.Helpers
@@ -20,7 +19,7 @@ namespace WorkoutStorageBot.Core.Helpers
                 from = log.TelegramUserId.ToString()!;
 
             if (maxLength == 0)
-                maxLength = CoreConsts.Log.ShowLimit;
+                maxLength = CommonConsts.Log.ShowLimit;
 
             string logMessage = log.Message.Length > maxLength 
                 ? $"{log.Message.Substring(0, maxLength)}..." 

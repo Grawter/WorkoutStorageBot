@@ -75,7 +75,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             commandHandlerTools = new CommandHandlerTools()
             {
-                HandlerResult = new UpdateHandlerResult()
+                HandlerResult = new MainRouterHandlerResult()
                 {
                     CurrentUserContext = userContext,
                     Update = update,
@@ -111,7 +111,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             CallBackCHTools callBackCHTools = new CallBackCHTools()
             {
                 CallbackQueryParser = callbackQueryParser,
-                HandlerResult = new UpdateHandlerResult()
+                HandlerResult = new MainRouterHandlerResult()
                 {
                     CurrentUserContext = localUserContext,
                     Update = update,

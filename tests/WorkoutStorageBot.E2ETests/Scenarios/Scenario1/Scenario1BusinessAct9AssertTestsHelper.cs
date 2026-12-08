@@ -42,15 +42,15 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Settings, ButtonsSet.Main));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Выберите интересующие настройки");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.Settings, ButtonsSet.Main));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct2(List<HandlerResult> handlerResults)
@@ -70,24 +70,24 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be(@$"Вы уверены?
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be(@$"Вы уверены?
 ======================
 
 {"Удаление аккаунта приведёт к полной и безвозвратной потере информации о ваших тренировках".AddBold()}
 ");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ConfirmDelete, ButtonsSet.Settings));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.ConfirmDelete, ButtonsSet.Settings));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
 
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().HaveCount(1);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().HaveCount(1);
 
-            KeyValuePair<string, string> firstParam = updateHandlerResult.InformationSet.AdditionalParameters.First();
+            KeyValuePair<string, string> firstParam = mainRouterHandlerResult.InformationSet.AdditionalParameters.First();
             firstParam.Key.Should().Be("DomainType");
             firstParam.Value.Should().Be("Account");
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
 
             // Прокидываем руками лимит, чтобы далее протестить, что при удалении юзера его лимиты удаляться
             await limitsKeeper.SetUserTimeLimit(userID, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
@@ -113,20 +113,20 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
             AssertBasePrimatyHandlerResult(handlerResults);
 
-            UpdateHandlerResult updateHandlerResult = (UpdateHandlerResult)handlerResults[1];
+            MainRouterHandlerResult mainRouterHandlerResult = (MainRouterHandlerResult)handlerResults[1];
 
-            updateHandlerResult.InformationSet.Should().NotBeNull();
-            updateHandlerResult.InformationSet.Message.Should().Be($"Аккаунт успешно удалён");
-            updateHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.None));
-            updateHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
-            updateHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
+            mainRouterHandlerResult.InformationSet.Should().NotBeNull();
+            mainRouterHandlerResult.InformationSet.Message.Should().Be($"Аккаунт успешно удалён");
+            mainRouterHandlerResult.InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.None));
+            mainRouterHandlerResult.InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            mainRouterHandlerResult.InformationSet.AdditionalParameters.Should().BeNull();
 
-            AssertBaseUpdateHandlerResult(updateHandlerResult);
+            AssertBaseMainRouterHandlerResult(mainRouterHandlerResult);
         }
 
         internal async Task AssertAct4(List<HandlerResult> handlerResults)
         {
-            PrimaryHandlerResult handlerResult = (PrimaryHandlerResult)handlerResults.First();
+            AuthHandlerResult handlerResult = (AuthHandlerResult)handlerResults.First();
 
             UserInformation? userInformation = await entityContext.UsersInformation.FindAsync(2);
             userInformation.Should().NotBeNull();

@@ -1,11 +1,11 @@
 ﻿using FluentAssertions;
 using Telegram.Bot.Types.ReplyMarkups;
 using WorkoutStorageBot.BusinessLogic.Buttons.Provider;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.UnitTests.Builders;
 using WorkoutStorageBot.BusinessLogic.Enums;
+using WorkoutStorageBot.Consts;
 
 
 namespace WorkoutStorageBot.UnitTests.BusinessLogic.Buttons

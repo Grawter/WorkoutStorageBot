@@ -145,8 +145,8 @@ namespace WorkoutStorageBot.Application
 
         private static void AddMainHandlersToDI(IServiceCollection serviceCollection)
         {
-            serviceCollection.AddScoped<PrimaryUpdateHandler>();
-            serviceCollection.AddScoped<UpdateHandler>();
+            serviceCollection.AddScoped<AuthHandler>();
+            serviceCollection.AddScoped<MainRouterHandler>();
         }
 
         private static void AddCommandHandlersToDI(IServiceCollection serviceCollection)

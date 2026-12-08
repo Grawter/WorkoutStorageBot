@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using WorkoutStorageBot.BusinessLogic.Consts;
 using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
@@ -12,6 +11,7 @@ using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.BusinessLogic.Helpers.Updates;
 using WorkoutStorageBot.BusinessLogic.Repositories;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Core.Sender;
@@ -23,7 +23,7 @@ using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 {
-    internal class PrimaryUpdateHandler : CoreHandler
+    internal class AuthHandler : UpdateHandler
     {
         private readonly ILogger logger;
         private readonly UserInformationRepository userInformationRepository;
@@ -31,7 +31,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
         private readonly IContextKeeper contextKeeper;
         private readonly IBotResponseSender botResponseSender;
 
-        public PrimaryUpdateHandler(ILogger<PrimaryUpdateHandler> logger,
+        public AuthHandler(ILogger<AuthHandler> logger,
                                     UserInformationRepository userInformationRepository,
                                     AccessChecker accessChecker,
                                     IContextKeeper contextKeeper,
@@ -67,10 +67,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
                     return handlerResult;
                 }
 
-                PrimaryHandlerResult primaryHandlerResult = CreatePrimaryHandlerResult(shortUpdateInfo, userContext, isNewContext);
-                await EnrichPrimaryHandlerResult(primaryHandlerResult, cancellationToken);
+                AuthHandlerResult authHandlerResult = CreateAuthHandlerResult(shortUpdateInfo, userContext, isNewContext);
+                await EnrichAuthHandlerResult(authHandlerResult, cancellationToken);
 
-                return primaryHandlerResult;
+                return authHandlerResult;
             }
             else
                 throw new InvalidOperationException($"Неожиданный тип IUpdateInfo: {updateInfo.GetType().Name}");
@@ -134,9 +134,9 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             }
         }
 
-        private PrimaryHandlerResult CreatePrimaryHandlerResult(ShortUpdateInfo shortUpdateInfo, UserContext userContext, bool isNewContext)
+        private AuthHandlerResult CreateAuthHandlerResult(ShortUpdateInfo shortUpdateInfo, UserContext userContext, bool isNewContext)
         {
-            return new PrimaryHandlerResult()
+            return new AuthHandlerResult()
             {
                 Update = shortUpdateInfo.Update,
                 ShortUpdateInfo = shortUpdateInfo,
@@ -145,29 +145,29 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             };
         }
 
-        private async Task EnrichPrimaryHandlerResult(PrimaryHandlerResult primaryHandlerResult, CancellationToken cancellationToken)
+        private async Task EnrichAuthHandlerResult(AuthHandlerResult authHandlerResult, CancellationToken cancellationToken)
         {
-            if (primaryHandlerResult.ShortUpdateInfo.IsExpectedType)
-                await ProcessExpectedUpdateType(primaryHandlerResult, cancellationToken);
+            if (authHandlerResult.ShortUpdateInfo.IsExpectedType)
+                await ProcessExpectedUpdateType(authHandlerResult, cancellationToken);
             else
-                ProcessUnexpectedUpdateType(primaryHandlerResult);
+                ProcessUnexpectedUpdateType(authHandlerResult);
         }
 
-        private async Task ProcessExpectedUpdateType(PrimaryHandlerResult primaryHandledData, CancellationToken cancellationToken)
+        private async Task ProcessExpectedUpdateType(AuthHandlerResult authHandlerResult, CancellationToken cancellationToken)
         {
-            LoggingExpectedUpdateType(primaryHandledData.ShortUpdateInfo.User, primaryHandledData.ShortUpdateInfo.Data, primaryHandledData.ShortUpdateInfo.UpdateType);
+            LoggingExpectedUpdateType(authHandlerResult.ShortUpdateInfo.User, authHandlerResult.ShortUpdateInfo.Data, authHandlerResult.ShortUpdateInfo.UpdateType);
 
             // Не обязательно. Чтобы не было анимации "зависание кнопки" в ТГ боте
-            if (primaryHandledData.ShortUpdateInfo.UpdateType == UpdateType.CallbackQuery)
-                await this.botResponseSender.AnswerCallbackQuery(primaryHandledData.Update.CallbackQuery!.Id, cancellationToken);
+            if (authHandlerResult.ShortUpdateInfo.UpdateType == UpdateType.CallbackQuery)
+                await this.botResponseSender.AnswerCallbackQuery(authHandlerResult.Update.CallbackQuery!.Id, cancellationToken);
 
-            if (primaryHandledData.IsNewContext)
-                SetInformationSetForNewContext(primaryHandledData);
+            if (authHandlerResult.IsNewContext)
+                SetInformationSetForNewContext(authHandlerResult);
         }
 
-        private void ProcessUnexpectedUpdateType(PrimaryHandlerResult primaryHandledData)
+        private void ProcessUnexpectedUpdateType(AuthHandlerResult authHandlerResult)
         {
-            ShortUpdateInfo shortUpdateInfo = primaryHandledData.ShortUpdateInfo;
+            ShortUpdateInfo shortUpdateInfo = authHandlerResult.ShortUpdateInfo;
 
             string textUpdateType;
 
@@ -180,9 +180,9 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             EventId eventId = EventIDHelper.GetNextEventIdThreadSafe(CommonConsts.EventNames.NotSupportedUpdateType);
 
-            primaryHandledData.InformationSet = new MessageInformationSet($"{message} | EventId: {eventId.Id}");
-            primaryHandledData.IsNeedSendResponse = true;
-            primaryHandledData.IsNeedStopFurtherProcessing = true;
+            authHandlerResult.InformationSet = new MessageInformationSet($"{message} | EventId: {eventId.Id}");
+            authHandlerResult.IsNeedSendResponse = true;
+            authHandlerResult.IsNeedStopFurtherProcessing = true;
 
             using (this.logger.BeginScope("{TelegramUserId}", shortUpdateInfo.User.Id))
             {
@@ -221,10 +221,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             }
         }
 
-        private void SetInformationSetForNewContext(PrimaryHandlerResult primaryHandledData)
+        private void SetInformationSetForNewContext(AuthHandlerResult authHandlerResult)
         {
             bool hasCycle;
-            hasCycle = primaryHandledData.CurrentUserContext.ActiveCycle != null ? true : false;
+            hasCycle = authHandlerResult.CurrentUserContext.ActiveCycle != null ? true : false;
 
             string message;
             ButtonsSet buttonsSet;
@@ -237,14 +237,14 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             }
             else
             {
-                primaryHandledData.CurrentUserContext.Navigation.SetQueryFrom(QueryFrom.Start);
+                authHandlerResult.CurrentUserContext.Navigation.SetQueryFrom(QueryFrom.Start);
                 message = "Начнём";
                 buttonsSet = ButtonsSet.AddCycle;
             }
 
-            primaryHandledData.InformationSet = new MessageInformationSet(message, (buttonsSet, ButtonsSet.None));
-            primaryHandledData.IsNeedSendResponse = true;
-            primaryHandledData.IsNeedStopFurtherProcessing = true;
+            authHandlerResult.InformationSet = new MessageInformationSet(message, (buttonsSet, ButtonsSet.None));
+            authHandlerResult.IsNeedSendResponse = true;
+            authHandlerResult.IsNeedStopFurtherProcessing = true;
         }
     }
 }

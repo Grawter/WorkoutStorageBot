@@ -13,13 +13,13 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
     internal class CommonTestsHelper
     {
         private readonly IBotResponseSender botResponseSender;
-        private readonly List<CoreHandler> handlers;
+        private readonly List<UpdateHandler> handlers;
         private readonly string userName;
         private readonly long userID;
         private readonly string firstName;
 
         internal CommonTestsHelper(IBotResponseSender botResponseSender,
-                                   List<CoreHandler> handlers,
+                                   List<UpdateHandler> handlers,
                                    string userName, 
                                    long userID, 
                                    string firstName,
@@ -102,7 +102,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
 
             List<HandlerResult> handlerResults = new List<HandlerResult>();
 
-            foreach (CoreHandler handler in handlers)
+            foreach (UpdateHandler handler in handlers)
             {
                 HandlerResult newHandlerResult = await handler.Process(handlerResult, cancellationToken);
                 handlerResults.Add(newHandlerResult);
