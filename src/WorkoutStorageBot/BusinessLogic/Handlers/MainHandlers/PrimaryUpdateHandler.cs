@@ -85,7 +85,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
         private async Task<(UserContext? userContext, bool isNewContext)> TryGetOrCreateContext(User user, CancellationToken cancellationToken)
         {
-            UserContext? userContext = GetExistingContext(user.Id);
+            UserContext? userContext = this.contextKeeper.GetUserContext(user.Id);
 
             if (userContext == null)
                 return (await TryCreateNewContext(user, cancellationToken), true);
@@ -94,11 +94,6 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             else
                 return (null, false);
         }
-
-        private UserContext? GetExistingContext(long userID)
-            => this.contextKeeper.HasContext(userID)
-                ? this.contextKeeper.GetContext(userID)
-                : null;
 
         private async Task<UserContext?> TryCreateNewContext(User user, CancellationToken cancellationToken)
         {
@@ -113,7 +108,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             UserContext userContext = new UserContext(DTOCurrentUser, currentRoles);
 
-            this.contextKeeper.SetContext(user.Id, userContext);
+            this.contextKeeper.SetUserContext(user.Id, userContext);
 
             return userContext;
         }

@@ -1819,7 +1819,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     informationSet.Message.Should().Be("Аккаунт успешно удалён");
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.None));
 
-                    contextKeeperMock.Verify(x => x.RemoveContext(It.IsAny<long>()), Times.Once);
+                    contextKeeperMock.Verify(x => x.RemoveUserContext(It.IsAny<long>()), Times.Once);
                 }
                 else if (domainType == "Cycle")
                 {

@@ -15,13 +15,13 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
         private readonly MemoryCacheEntryOptions memoryCacheEntryOptions;
         private readonly MemoryCache memoryCacheContextStore;
 
-        bool IContextKeeper.HasContext(long userID)
+        bool IContextKeeper.HasUserContext(long userID)
             => memoryCacheContextStore.TryGetValue(userID, out UserContext? result);
 
-        UserContext? IContextKeeper.GetContext(long userID)
+        UserContext? IContextKeeper.GetUserContext(long userID)
             => memoryCacheContextStore.Get<UserContext?>(userID);
 
-        void IContextKeeper.SetContext(long userID, UserContext userContext)
+        void IContextKeeper.SetUserContext(long userID, UserContext userContext)
         {
             if (userID < 1 || userContext == null)
                 throw new InvalidOperationException($"Аномалия: Попытка добавления некорректных данных в глобальный контекст!");
@@ -29,12 +29,12 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
             memoryCacheContextStore.Set(userID, userContext, memoryCacheEntryOptions);
         }
 
-        void IContextKeeper.RemoveContext(long userID)
+        void IContextKeeper.RemoveUserContext(long userID)
             => memoryCacheContextStore.Remove(userID);
 
-        int IContextKeeper.Count => memoryCacheContextStore.Count;
+        int IContextKeeper.UserContextsCount => memoryCacheContextStore.Count;
 
-        IEnumerable<long> IContextKeeper.GetAllKeys()
+        IEnumerable<long> IContextKeeper.GetUserIdsFromUserContexts()
             => memoryCacheContextStore.Keys.Cast<long>();
 
         public void Dispose()

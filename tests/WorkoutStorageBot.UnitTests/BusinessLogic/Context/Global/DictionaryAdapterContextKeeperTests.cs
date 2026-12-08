@@ -9,27 +9,27 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
     public class DictionaryAdapterContextKeeperTests
     {
         [Fact]
-        public void CountProperty_WithNewContextKeeper_ShouldBeZero()
+        public void UserContextsCountProperty_WithNewContextKeeper_ShouldBeZero()
         {
             // Arrange
             IContextKeeper context = new DictionaryAdapterContextKeeper();
 
             // Act & Assert
-            context.Count.Should().Be(0);
+            context.UserContextsCount.Should().Be(0);
         }
 
         [Fact]
-        public void GetAllKeys_WithNewContextKeeper_ShouldBeEmpty()
+        public void GetUserIdsFromUserContexts_WithNewContextKeeper_ShouldBeEmpty()
         {
             // Arrange
             IContextKeeper context = new DictionaryAdapterContextKeeper();
 
             // Act & Assert
-            context.GetAllKeys().Should().BeEmpty();
+            context.GetUserIdsFromUserContexts().Should().BeEmpty();
         }
 
         [Fact]
-        public void SetContext_WithExistingContextKeeper_ShouldSaveContext()
+        public void SetUserContext_WithExistingContextKeeper_ShouldSaveContext()
         {
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
@@ -41,16 +41,16 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             int userID = 123;
 
             // Act 
-            context.SetContext(userID, userContext);
+            context.SetUserContext(userID, userContext);
 
             // Assert
-            context.Count.Should().Be(1);
-            context.HasContext(userID).Should().BeTrue();
-            context.GetAllKeys().Should().Contain(userID);
+            context.UserContextsCount.Should().Be(1);
+            context.HasUserContext(userID).Should().BeTrue();
+            context.GetUserIdsFromUserContexts().Should().Contain(userID);
         }
 
         [Fact]
-        public void GetContext_WithExistingContextKeeper_ShouldReturnExistingContext()
+        public void GetUserContext_WithExistingContextKeeper_ShouldReturnExistingContext()
         {
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
@@ -60,20 +60,20 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             IContextKeeper context = new DictionaryAdapterContextKeeper();
 
             int userID = 123;
-            context.SetContext(userID, userContext);
+            context.SetUserContext(userID, userContext);
 
             // Act
-            UserContext? existingContext = context.GetContext(userID);
+            UserContext? existingContext = context.GetUserContext(userID);
 
             // Assert
             existingContext.Should().NotBeNull();
-            context.Count.Should().Be(1);
-            context.HasContext(userID).Should().BeTrue();
-            context.GetAllKeys().Should().Contain(userID);
+            context.UserContextsCount.Should().Be(1);
+            context.HasUserContext(userID).Should().BeTrue();
+            context.GetUserIdsFromUserContexts().Should().Contain(userID);
         }
 
         [Fact]
-        public void RemoveContext_WithExistingContextKeeper_ShouldRemoveContext()
+        public void RemoveUserContext_WithExistingContextKeeper_ShouldRemoveContext()
         {
             // Arrange
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOUserInformation();
@@ -83,15 +83,15 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             IContextKeeper context = new DictionaryAdapterContextKeeper();
 
             int userID = 123;
-            context.SetContext(userID, userContext);
+            context.SetUserContext(userID, userContext);
 
             // Act
-            context.RemoveContext(userID);
+            context.RemoveUserContext(userID);
 
             // Assert
-            context.Count.Should().Be(0);
-            context.HasContext(userID).Should().BeFalse();
-            context.GetAllKeys().Should().NotContain(userID);
+            context.UserContextsCount.Should().Be(0);
+            context.HasUserContext(userID).Should().BeFalse();
+            context.GetUserIdsFromUserContexts().Should().NotContain(userID);
         }
     }
 }

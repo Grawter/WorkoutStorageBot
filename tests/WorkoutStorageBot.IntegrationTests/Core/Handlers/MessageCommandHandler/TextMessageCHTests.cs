@@ -1504,7 +1504,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 await entityContext.SaveChangesAsync(TestContext.Current.CancellationToken);
             }
             else
-                this.contextKeeperMock.Setup(x => x.GetAllKeys()).Returns([1, 2]);
+                this.contextKeeperMock.Setup(x => x.GetUserIdsFromUserContexts()).Returns([1, 2]);
 
             QueryFrom queryFrom = QueryFrom.NoMatter;
 
@@ -1578,7 +1578,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            contextKeeperMock.Setup(x => x.GetContext(builder.TestUserInformation.UserId)).Returns(userContext);
+            contextKeeperMock.Setup(x => x.GetUserContext(builder.TestUserInformation.UserId)).Returns(userContext);
 
             userContext.UserInformation.WhiteList.Should().BeFalse();
             userContext.UserInformation.BlackList.Should().BeFalse();

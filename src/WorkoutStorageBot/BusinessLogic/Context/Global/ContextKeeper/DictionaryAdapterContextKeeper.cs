@@ -12,13 +12,13 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
 
         private readonly ConcurrentDictionary<long, UserContext> contextStore;
 
-        bool IContextKeeper.HasContext(long userID)
+        bool IContextKeeper.HasUserContext(long userID)
             => contextStore.ContainsKey(userID);
 
-        UserContext? IContextKeeper.GetContext(long userID)
+        UserContext? IContextKeeper.GetUserContext(long userID)
             => contextStore.GetValueOrDefault(userID);
 
-        void IContextKeeper.SetContext(long userID, UserContext userContext)
+        void IContextKeeper.SetUserContext(long userID, UserContext userContext)
         {
             if (userID < 1 || userContext == null)
                 throw new InvalidOperationException($"Аномалия: Попытка добавления некорректных данных в глобальный контекст!");
@@ -26,12 +26,12 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
             contextStore.AddOrUpdate(userID, userContext, (_, _) => userContext);
         }
 
-        void IContextKeeper.RemoveContext(long userID)
+        void IContextKeeper.RemoveUserContext(long userID)
             => contextStore.Remove(userID, out UserContext? removedContext);
 
-        int IContextKeeper.Count => contextStore.Count;
+        int IContextKeeper.UserContextsCount => contextStore.Count;
 
-        IEnumerable<long> IContextKeeper.GetAllKeys()
+        IEnumerable<long> IContextKeeper.GetUserIdsFromUserContexts()
             => contextStore.Keys;
     }
 }

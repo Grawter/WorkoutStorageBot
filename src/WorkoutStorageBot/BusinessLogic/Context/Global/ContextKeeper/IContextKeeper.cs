@@ -4,16 +4,16 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
 {
     internal interface IContextKeeper
     {
-        bool HasContext(long userID);
+        bool HasUserContext(long userID);
 
-        UserContext? GetContext(long userID);
+        UserContext? GetUserContext(long userID);
 
-        void SetContext(long userID, UserContext userContext);
+        void SetUserContext(long userID, UserContext userContext);
 
-        void RemoveContext(long userID);
+        void RemoveUserContext(long userID);
 
-        int Count { get; }
+        int UserContextsCount { get; }
 
-        IEnumerable<long> GetAllKeys();
+        IEnumerable<long> GetUserIdsFromUserContexts();
     }
 }

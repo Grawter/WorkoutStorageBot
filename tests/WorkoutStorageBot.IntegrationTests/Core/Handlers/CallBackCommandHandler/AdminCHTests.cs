@@ -415,7 +415,7 @@ TestLog2
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
             int countActiveSessions = 2;
-            contextKeeperMock.Setup(x => x.Count).Returns(countActiveSessions);
+            contextKeeperMock.Setup(x => x.UserContextsCount).Returns(countActiveSessions);
 
             CallBackCHTools callBackCHTools = new CallBackCHTools() 
             { 

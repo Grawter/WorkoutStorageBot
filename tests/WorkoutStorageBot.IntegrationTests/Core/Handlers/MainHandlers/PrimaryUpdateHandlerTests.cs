@@ -362,9 +362,10 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
             UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
 
-            contextKeeperMock.Setup(x => x.HasContext(DTOCurrentUser.UserId)).Returns(true);
-            contextKeeperMock.Setup(x => x.GetContext(DTOCurrentUser.UserId)).Returns(userContext);
+            contextKeeperMock.Setup(x => x.HasUserContext(DTOCurrentUser.UserId)).Returns(true);
+            contextKeeperMock.Setup(x => x.GetUserContext(DTOCurrentUser.UserId)).Returns(userContext);
         }
+
         private void AssertUnknownUpdateInfoScenario(HandlerResult handlerResult)
         {
             primaryUpdateHandlerLoggerMock.Verify(x => x.Log(LogLevel.Warning,

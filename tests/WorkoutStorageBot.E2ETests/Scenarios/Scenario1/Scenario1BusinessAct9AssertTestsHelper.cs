@@ -106,7 +106,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             entityContext.Exercises.Any(x => x.Day != null && x.Day.Cycle != null && x.Day.Cycle.UserInformationId == userInformationID).Should().BeFalse();
             entityContext.ResultsExercises.Any(x => x.Exercise != null && x.Exercise.Day != null && x.Exercise.Day.Cycle != null && x.Exercise.Day.Cycle.UserInformationId == userInformationID).Should().BeFalse();
 
-            UserContext? userContext = contextKeeper.GetContext(userID);
+            UserContext? userContext = contextKeeper.GetUserContext(userID);
             userContext.Should().BeNull();
 
             (await limitsKeeper.HasSomeTimeLimitsByUser(userID, TestContext.Current.CancellationToken)).Should().BeFalse();

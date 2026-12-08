@@ -667,7 +667,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             foreach (var userID in isNeedFromDB 
                 ? await this.Db.UsersInformation.AsNoTracking().Select(x => x.UserId).ToListAsync(cancellationToken)
-                : this.ContextKeeper.GetAllKeys())
+                : this.ContextKeeper.GetUserIdsFromUserContexts())
             {
                 await this.BotResponseSender.SendSimpleNotification(userID, text, cancellationToken);
                 ++counter;
@@ -728,7 +728,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return informationSet;
             }
 
-            UserContext? userContext = this.ContextKeeper.GetContext(user.UserId);
+            UserContext? userContext = this.ContextKeeper.GetUserContext(user.UserId);
 
             switch (list)
             {
@@ -802,7 +802,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return informationSet;
             }
 
-            this.ContextKeeper.RemoveContext(user.UserId);
+            this.ContextKeeper.RemoveUserContext(user.UserId);
             await this.UserInformationRepository.DeleteAccount(user, cancellationToken);
 
             responseTextBuilder = new ResponseTextBuilder($"Пользователь {user.Username.AddBoldAndQuotes()} ({user.UserId}) был успешно удалён", "Выберите интересующее действие");

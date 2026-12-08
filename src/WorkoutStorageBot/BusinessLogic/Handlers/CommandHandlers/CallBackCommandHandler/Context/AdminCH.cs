@@ -196,10 +196,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
         private IInformationSet ShowCountActiveSessionsCommand()
         {
-            int countActiveUserContext = this.ContextKeeper.Count;
+            int countActiveUserContexts = this.ContextKeeper.UserContextsCount;
 
             ResponseTextBuilder responseTextBuilder = 
-                new ResponseTextBuilder(@$"[{DateTime.Now.ToString(Consts.CommonConsts.Common.DateTimeFormatHoursFirst)}]: {countActiveUserContext.ToString().AddBold()}",
+                new ResponseTextBuilder(@$"[{DateTime.Now.ToString(Consts.CommonConsts.Common.DateTimeFormatHoursFirst)}]: {countActiveUserContexts.ToString().AddBold()}",
                 "Выберите интересующее действие с пользователями");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);
 

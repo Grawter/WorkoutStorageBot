@@ -44,7 +44,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
 
         protected async Task<UserContext> AssertBaseUserContext()
         {
-            UserContext? userContext = contextKeeper.GetContext(userID);
+            UserContext? userContext = contextKeeper.GetUserContext(userID);
 
             userContext.Should().NotBeNull();
             userContext.UserInformation.Username.Should().Be(userName);

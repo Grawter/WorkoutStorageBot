@@ -1081,7 +1081,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
         private void SetupLastSuggestedButtons(List<HandlerResult> handlerResults)
         {
-            UserContext? userContext = contextKeeper.GetContext(userID);
+            UserContext? userContext = contextKeeper.GetUserContext(userID);
             userContext.Should().NotBeNull();
 
             AuthorizedHandlerResult? authorizedHandlerResult = handlerResults.LastOrDefault() as AuthorizedHandlerResult;
