@@ -26,7 +26,7 @@ git clone https://github.com/Grawter/WorkoutStorageBot.git
 ### 2. Заполните стартовую настройку
 
 ```
-cd ./WorkoutStorageBot/src/WorkoutStorageBot/Application/StartConfiguration
+cd ./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings
 nano appsettings.json
 ```
 
@@ -53,16 +53,12 @@ nano appsettings.json
   "Notifications": {
     "NotifyOwnersAboutCriticalErrors": "False",
     "NotifyOwnersAboutRuntimeErrors": "False"
-  },
-
-  "LogInfo": {
-    "MainRuleLog": {
-      "DBLogLevels": [ "Error", "Critical" ],
-      "ConsoleLogLevels": [ "All" ]
-    }
   }
 }
 ```
+Логгирование осуществляется средствами библиотеки NLOG -> https://github.com/nlog/NLog \
+Можно оставить дефолтное, либо настроить по необходимости файл\
+./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings/nlog.config \
 
 ### 3. Соберите и запустите бота
 
@@ -82,7 +78,7 @@ docker-compose up -d
 
 ```
 {
-  // Настроить считывание настроек под свои нужды можно в ConfigurationManager -> GetConfiguration
+  // Настроить считывание настроек под свои нужды можно в ConfigurationReader -> GetConfiguration
 
   /*
   Настройки подключения к БД.
@@ -134,33 +130,6 @@ docker-compose up -d
   "Notifications": {
     "NotifyOwnersAboutCriticalErrors": "True",
     "NotifyOwnersAboutRuntimeErrors": "True"
-  },
-
-  /*
-  Настройки логгирования приложения.
-
-  Доступные уровни логгирования: Trace, Debug, Information, Warning, Error, Critical, None, All.
-
-  MainRuleLog - Основное правило логгирования. По умолчанию применяется ко всем классам.
-  DBLogLevels - Логи с этим уровнем будут записаны в БД [Необязательно]
-  ConsoleLogLevels - Логи с этим уровнем будут выведены в консоли [Необязательно]
-  
-  CustomRulesLog - Кастомное правило логгирования для конкретного класса [Необязательно]
-  FullClassName - Полное название класса [Обязательно, если указывается кастомное правило]
-  */
-  "LogInfo": {
-    "MainRuleLog": {
-      "DBLogLevels": [ "Error", "Critical" ],
-      "ConsoleLogLevels": [ "All" ]
-    },
-
-    "CustomRulesLog": [
-      {
-        "FullClassName": "WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers.PrimaryUpdateHandler",
-        "DBLogLevels": [ "Warning", "Error", "Critical" ],
-        "ConsoleLogLevels": [ "Warning" ]
-      }
-    ]
   },
 
   /*
