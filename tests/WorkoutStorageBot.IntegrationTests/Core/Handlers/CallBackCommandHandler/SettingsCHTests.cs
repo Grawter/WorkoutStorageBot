@@ -536,19 +536,21 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         }
 
         [Theory]
-        [InlineData("Cycle", QueryFrom.Start)]
-        [InlineData("Cycle", QueryFrom.Settings)]
-        [InlineData("Cycle", QueryFrom.NoMatter)]
-        [InlineData("Day", QueryFrom.Start)]
-        [InlineData("Day", QueryFrom.Settings)]
-        [InlineData("Day", QueryFrom.NoMatter)]
-        [InlineData("Exercise", QueryFrom.Start)]
-        [InlineData("Exercise", QueryFrom.Settings)]
-        [InlineData("Exercise", QueryFrom.NoMatter)]
-        [InlineData("Other", QueryFrom.NoMatter)]
-        public async Task GetInformationSet_WithAddSubDirection_ShouldReturnExpectedIInformationSet(string domainType, QueryFrom queryFrom)
+        [InlineData("Cycle", "Start")]
+        [InlineData("Cycle", "Settings")]
+        [InlineData("Cycle", "NoMatter")]
+        [InlineData("Day", "Start")]
+        [InlineData("Day", "Settings")]
+        [InlineData("Day", "NoMatter")]
+        [InlineData("Exercise", "Start")]
+        [InlineData("Exercise", "Settings")]
+        [InlineData("Exercise", "NoMatter")]
+        [InlineData("Other", "NoMatter")]
+        public async Task GetInformationSet_WithAddSubDirection_ShouldReturnExpectedIInformationSet(string domainType, string queryFromStr)
         {
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
+
             string subDirection = "Add";
 
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|CallBackId");
@@ -728,12 +730,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         }
 
         [Theory]
-        [InlineData(QueryFrom.NoMatter)]
-        [InlineData(QueryFrom.Start)]
-        [InlineData(QueryFrom.Settings)]
-        public async Task GetInformationSet_WithSaveExercisesSubDirection_ShouldReturnExpectedIInformationSet(QueryFrom queryFrom)
+        [InlineData("NoMatter")]
+        [InlineData("Start")]
+        [InlineData("Settings")]
+        public async Task GetInformationSet_WithSaveExercisesSubDirection_ShouldReturnExpectedIInformationSet(string queryFromStr)
         {
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             string subDirection = "SaveExercises";
 
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|domainType|CallBackId");
@@ -864,16 +867,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         }
 
         [Theory]
-        [InlineData("Other", QueryFrom.NoMatter, 0)]
-        [InlineData("Cycle", QueryFrom.NoMatter, 1)]
-        [InlineData("Day", QueryFrom.NoMatter, 1)]
-        [InlineData("Day", QueryFrom.Settings, 1)]
-        [InlineData("Exercise", QueryFrom.NoMatter, 1)]
-        [InlineData("Exercise", QueryFrom.Settings, 2)]
-        [InlineData("Exercise", QueryFrom.Settings, 1)]
-        public async Task GetInformationSet_WithSelectedSubDirection_ShouldReturnExpectedIInformationSet(string domainType, QueryFrom queryFrom, int domainID)
+        [InlineData("Other", "NoMatter", 0)]
+        [InlineData("Cycle", "NoMatter", 1)]
+        [InlineData("Day", "NoMatter", 1)]
+        [InlineData("Day", "Settings", 1)]
+        [InlineData("Exercise", "NoMatter", 1)]
+        [InlineData("Exercise", "Settings", 2)]
+        [InlineData("Exercise", "Settings", 1)]
+        public async Task GetInformationSet_WithSelectedSubDirection_ShouldReturnExpectedIInformationSet(string domainType, string queryFromStr, int domainID)
         {
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             string subDirection = "Selected";
 
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|{domainType}|{domainID}|CallBackId");

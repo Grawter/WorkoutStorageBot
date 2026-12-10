@@ -1,8 +1,6 @@
-﻿
-
-namespace WorkoutStorageBot.BusinessLogic.Enums
+﻿namespace WorkoutStorageBot.BusinessLogic.Enums
 {
-    public enum DomainType
+    internal enum DomainType
     {
         Cycle = 0,
         Day = 1,

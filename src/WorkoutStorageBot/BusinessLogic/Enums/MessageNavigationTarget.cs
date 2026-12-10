@@ -1,6 +1,6 @@
 ﻿namespace WorkoutStorageBot.BusinessLogic.Enums
 {
-    public enum MessageNavigationTarget
+    internal enum MessageNavigationTarget
     {
         Default,
 

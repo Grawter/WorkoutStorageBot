@@ -1,8 +1,6 @@
-﻿
-
-namespace WorkoutStorageBot.BusinessLogic.Enums
+﻿namespace WorkoutStorageBot.BusinessLogic.Enums
 {
-    public enum QueryFrom
+    internal enum QueryFrom
     {
         NoMatter,
         Start,

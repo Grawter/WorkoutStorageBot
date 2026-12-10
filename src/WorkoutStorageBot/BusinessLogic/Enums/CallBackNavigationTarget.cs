@@ -1,6 +1,4 @@
-﻿
-
-namespace WorkoutStorageBot.BusinessLogic.Enums
+﻿namespace WorkoutStorageBot.BusinessLogic.Enums
 {
     internal enum CallBackNavigationTarget
     {

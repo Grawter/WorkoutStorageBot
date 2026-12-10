@@ -1,6 +1,6 @@
 ﻿namespace WorkoutStorageBot.BusinessLogic.Enums
 {
-    public enum ButtonsSet
+    internal enum ButtonsSet
     {
         None,
 

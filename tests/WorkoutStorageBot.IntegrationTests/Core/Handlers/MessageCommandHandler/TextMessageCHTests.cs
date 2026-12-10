@@ -158,23 +158,24 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         }
 
         [Theory]
-        [InlineData(true, false, QueryFrom.NoMatter)]
-        [InlineData(true, true, QueryFrom.NoMatter)]
-        [InlineData(true, false, QueryFrom.Start)]
-        [InlineData(true, true, QueryFrom.Start)]
-        [InlineData(true, false, QueryFrom.Settings)]
-        [InlineData(true, true, QueryFrom.Settings)]
-        [InlineData(false, false, QueryFrom.NoMatter)]
-        [InlineData(false, true, QueryFrom.NoMatter)]
-        [InlineData(false, false, QueryFrom.Start)]
-        [InlineData(false, true, QueryFrom.Start)]
-        [InlineData(false, false, QueryFrom.Settings)]
-        [InlineData(false, true, QueryFrom.Settings)]
-        public async Task GetInformationSet_WithAddCycleNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, bool hasActiveCycle, QueryFrom queryFrom)
+        [InlineData(true, false, "NoMatter")]
+        [InlineData(true, true, "NoMatter")]
+        [InlineData(true, false, "Start")]
+        [InlineData(true, true, "Start")]
+        [InlineData(true, false, "Settings")]
+        [InlineData(true, true, "Settings")]
+        [InlineData(false, false, "NoMatter")]
+        [InlineData(false, true, "NoMatter")]
+        [InlineData(false, false, "Start")]
+        [InlineData(false, true, "Start")]
+        [InlineData(false, false, "Settings")]
+        [InlineData(false, true, "Settings")]
+        public async Task GetInformationSet_WithAddCycleNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, bool hasActiveCycle, string queryFromStr)
         {
             // Поднимаем зависимости локально, чтобы можно было регулировать есть активный цикл или нет и какой он
 
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.AddCycle;
 
             if (hasAlreadyExistDomain || hasActiveCycle)
@@ -306,15 +307,16 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         }
 
         [Theory]
-        [InlineData(true, QueryFrom.NoMatter)]
-        [InlineData(true, QueryFrom.Start)]
-        [InlineData(true, QueryFrom.Settings)]
-        [InlineData(false, QueryFrom.NoMatter)]
-        [InlineData(false, QueryFrom.Start)]
-        [InlineData(false, QueryFrom.Settings)]
-        public async Task GetInformationSet_WithAddDaysNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, QueryFrom queryFrom)
+        [InlineData(true, "NoMatter")]
+        [InlineData(true, "Start")]
+        [InlineData(true, "Settings")]
+        [InlineData(false, "NoMatter")]
+        [InlineData(false, "Start")]
+        [InlineData(false, "Settings")]
+        public async Task GetInformationSet_WithAddDaysNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, string queryFromStr)
         {
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.AddDays;
 
             builder.WithCycle();
@@ -441,21 +443,22 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         }
 
         [Theory]
-        [InlineData("-", QueryFrom.NoMatter)]
-        [InlineData("-", QueryFrom.Start)]
-        [InlineData("-", QueryFrom.Settings)]
-        [InlineData("-1", QueryFrom.NoMatter)]
-        [InlineData("-1", QueryFrom.Start)]
-        [InlineData("-1", QueryFrom.Settings)]
-        [InlineData("Abc-", QueryFrom.NoMatter)]
-        [InlineData("Abc-", QueryFrom.Start)]
-        [InlineData("Abc-", QueryFrom.Settings)]
-        [InlineData("Abc-100", QueryFrom.NoMatter)]
-        [InlineData("Abc-100", QueryFrom.Start)]
-        [InlineData("Abc-100", QueryFrom.Settings)]
-        public async Task GetInformationSet_WithBadDataAddExercisesNavigationTarget_ShouldReturnExpectedIInformationSet(string data, QueryFrom queryFrom)
+        [InlineData("-", "NoMatter")]
+        [InlineData("-", "Start")]
+        [InlineData("-", "Settings")]
+        [InlineData("-1", "NoMatter")]
+        [InlineData("-1", "Start")]
+        [InlineData("-1", "Settings")]
+        [InlineData("Abc-", "NoMatter")]
+        [InlineData("Abc-", "Start")]
+        [InlineData("Abc-", "Settings")]
+        [InlineData("Abc-100", "NoMatter")]
+        [InlineData("Abc-100", "Start")]
+        [InlineData("Abc-100", "Settings")]
+        public async Task GetInformationSet_WithBadDataAddExercisesNavigationTarget_ShouldReturnExpectedIInformationSet(string data, string queryFromStr)
         {
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.AddExercises;
 
             builder.WithCycle();
@@ -635,21 +638,22 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         }
 
         [Theory]
-        [InlineData(false, false, QueryFrom.NoMatter)]
-        [InlineData(false, false, QueryFrom.Start)]
-        [InlineData(false, false, QueryFrom.Settings)]
-        [InlineData(true, false, QueryFrom.NoMatter)]
-        [InlineData(true, false, QueryFrom.Start)]
-        [InlineData(true, false, QueryFrom.Settings)]
-        [InlineData(false, true, QueryFrom.NoMatter)]
-        [InlineData(false, true, QueryFrom.Start)]
-        [InlineData(false, true, QueryFrom.Settings)]
-        [InlineData(true, true, QueryFrom.NoMatter)]
-        [InlineData(true, true, QueryFrom.Start)]
-        [InlineData(true, true, QueryFrom.Settings)]
-        public async Task GetInformationSet_WithAddExercisesNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, bool hasAlreadyExistTempDomain, QueryFrom queryFrom)
+        [InlineData(false, false, "NoMatter")]
+        [InlineData(false, false, "Start")]
+        [InlineData(false, false, "Settings")]
+        [InlineData(true, false, "NoMatter")]
+        [InlineData(true, false, "Start")]
+        [InlineData(true, false, "Settings")]
+        [InlineData(false, true, "NoMatter")]
+        [InlineData(false, true, "Start")]
+        [InlineData(false, true, "Settings")]
+        [InlineData(true, true, "NoMatter")]
+        [InlineData(true, true, "Start")]
+        [InlineData(true, true, "Settings")]
+        public async Task GetInformationSet_WithAddExercisesNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, bool hasAlreadyExistTempDomain, string queryFromStr)
         {
             // Arrange
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.AddExercises;
 
             builder.WithCycle();
@@ -966,29 +970,31 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         }
 
         [Theory]
-        [InlineData(false, MessageNavigationTarget.ChangeNameCycle, QueryFrom.NoMatter)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameCycle, QueryFrom.Start)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameCycle, QueryFrom.Settings)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameDay, QueryFrom.NoMatter)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameDay, QueryFrom.Start)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameDay, QueryFrom.Settings)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameExercise, QueryFrom.NoMatter)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameExercise, QueryFrom.Start)]
-        [InlineData(false, MessageNavigationTarget.ChangeNameExercise, QueryFrom.Settings)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameCycle, QueryFrom.NoMatter)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameCycle, QueryFrom.Start)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameCycle, QueryFrom.Settings)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameDay, QueryFrom.NoMatter)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameDay, QueryFrom.Start)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameDay, QueryFrom.Settings)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameExercise, QueryFrom.NoMatter)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameExercise, QueryFrom.Start)]
-        [InlineData(true, MessageNavigationTarget.ChangeNameExercise, QueryFrom.Settings)]
-        public async Task GetInformationSet_WithChangeNameDomainNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, MessageNavigationTarget messageNavigationTarget, QueryFrom queryFrom)
+        [InlineData(false, "ChangeNameCycle", "NoMatter")]
+        [InlineData(false, "ChangeNameCycle", "Start")]
+        [InlineData(false, "ChangeNameCycle", "Settings")]
+        [InlineData(false, "ChangeNameDay", "NoMatter")]
+        [InlineData(false, "ChangeNameDay", "Start")]
+        [InlineData(false, "ChangeNameDay", "Settings")]
+        [InlineData(false, "ChangeNameExercise", "NoMatter")]
+        [InlineData(false, "ChangeNameExercise", "Start")]
+        [InlineData(false, "ChangeNameExercise", "Settings")]
+        [InlineData(true, "ChangeNameCycle", "NoMatter")]
+        [InlineData(true, "ChangeNameCycle", "Start")]
+        [InlineData(true, "ChangeNameCycle", "Settings")]
+        [InlineData(true, "ChangeNameDay", "NoMatter")]
+        [InlineData(true, "ChangeNameDay", "Start")]
+        [InlineData(true, "ChangeNameDay", "Settings")]
+        [InlineData(true, "ChangeNameExercise", "NoMatter")]
+        [InlineData(true, "ChangeNameExercise", "Start")]
+        [InlineData(true, "ChangeNameExercise", "Settings")]
+        public async Task GetInformationSet_WithChangeNameDomainNavigationTarget_ShouldReturnExpectedIInformationSet(bool hasAlreadyExistDomain, string messageNavigationTargetStr, string queryFromStr)
         {
             // Поднимаем зависимости локально, чтобы можно было регулировать наполнение билдера
 
             // Arrange
+            MessageNavigationTarget messageNavigationTarget = Enum.Parse<MessageNavigationTarget>(messageNavigationTargetStr);
+            QueryFrom queryFrom = Enum.Parse<QueryFrom>(queryFromStr);
             string data = "NewName";
 
             if (hasAlreadyExistDomain)

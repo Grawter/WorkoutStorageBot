@@ -710,12 +710,14 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
         }
 
         [Theory]
-        [InlineData(DomainType.Cycle)]
-        [InlineData(DomainType.Day)]
-        [InlineData(DomainType.Exercise)]
-        public void GetCurrentDomain_WithoutExistingCurrentDomainAndFindedByEnum_ShouldReturnNull(DomainType domainType)
+        [InlineData("Cycle")]
+        [InlineData("Day")]
+        [InlineData("Exercise")]
+
+        public void GetCurrentDomain_WithoutExistingCurrentDomainAndFindedByEnum_ShouldReturnNull(string domainTypeStr)
         {
             // Arrange
+            DomainType domainType = Enum.Parse<DomainType>(domainTypeStr);
             DataManager dataManager = new DataManager();
 
             // Act
@@ -726,12 +728,13 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
         }
 
         [Theory]
-        [InlineData(DomainType.Cycle)]
-        [InlineData(DomainType.Day)]
-        [InlineData(DomainType.Exercise)]
-        public void GetRequiredCurrentDomain_WithoutExistingCurrentDomainAndFindedByEnum_ShouldThrowArgumentNullException(DomainType domainType)
+        [InlineData("Cycle")]
+        [InlineData("Day")]
+        [InlineData("Exercise")]
+        public void GetRequiredCurrentDomain_WithoutExistingCurrentDomainAndFindedByEnum_ShouldThrowArgumentNullException(string domainTypeStr)
         {
             // Arrange
+            DomainType domainType = Enum.Parse<DomainType>(domainTypeStr);
             DataManager dataManager = new DataManager();
 
             // Act
@@ -806,12 +809,13 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
         }
 
         [Theory]
-        [InlineData(DomainType.Cycle)]
-        [InlineData(DomainType.Day)]
-        [InlineData(DomainType.Exercise)]
-        public void GetCurrentDomain_WithExistingCurrentDomainAndFindedByEnum_ShouldReturnDomain(DomainType domainType)
+        [InlineData("Cycle")]
+        [InlineData("Day")]
+        [InlineData("Exercise")]
+        public void GetCurrentDomain_WithExistingCurrentDomainAndFindedByEnum_ShouldReturnDomain(string domainTypeStr)
         {
             // Arrange
+            DomainType domainType = Enum.Parse<DomainType>(domainTypeStr);
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOCycle()
                                                                    .WithDTODay()
                                                                    .WithDTOExercise();
@@ -838,12 +842,13 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
         }
 
         [Theory]
-        [InlineData(DomainType.Cycle)]
-        [InlineData(DomainType.Day)]
-        [InlineData(DomainType.Exercise)]
-        public void GetRequiredCurrentDomain_WithExistingCurrentDomainAndFindedByEnum_ShouldReturnDomain(DomainType domainType)
+        [InlineData("Cycle")]
+        [InlineData("Day")]
+        [InlineData("Exercise")]
+        public void GetRequiredCurrentDomain_WithExistingCurrentDomainAndFindedByEnum_ShouldReturnDomain(string domainTypeStr)
         {
             // Arrange
+            DomainType domainType = Enum.Parse<DomainType>(domainTypeStr);
             DTOModelBuilder DTOModelBuilder = new DTOModelBuilder().WithDTOCycle()
                                                                    .WithDTODay()
                                                                    .WithDTOExercise();
