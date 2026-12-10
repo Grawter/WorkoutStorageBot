@@ -18,6 +18,7 @@ namespace WorkoutStorageBot.BusinessLogic.Buttons.Factories
                 AddInlineButton("Отослать сообщение пользователю", "3|SendMessageToUser");
                 AddInlineButton("Разослать сообщение по активным сессиям", "3|SendMessagesToActiveUsers");
                 AddInlineButton("Разослать сообщение всем пользователям", "3|SendMessagesToAllUsers");
+                AddInlineButton("Включить/отключить лимиты у пользователя", "3|СhangeUserLimitsMods");
                 AddInlineButton("Сменить white/black list у пользователя", "3|ChangeUserState");
                 AddInlineButton("Удалить пользователя", "3|DeleteUser");
                 AddInlineButton("Вернуться к главному меню", "0|ToMain");

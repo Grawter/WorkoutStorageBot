@@ -461,10 +461,10 @@ TestLog2
 
             commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
-            InformationSet.Message.Should().Be(@"Введите [UserId/@userLogin]-[Сообщение] для отправки сообщения пользователю
+            InformationSet.Message.Should().Be(@"Введите сообщение для отправки пользователю
 ======================
 
-Пример: @TestUser-Тест
+Пример: [UserID/@TestUser]-[Сообщение]
 ");
             InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
             InformationSet.ParseMode.Should().Be(ParseMode.Html);
@@ -555,7 +555,7 @@ TestLog2
             InformationSet.Message.Should().Be(@$"Изменение black/white list у пользователя:
 ======================
 
-Введите [UserID/@TestUser] [bl/wl]
+Введите [UserID/@TestUser]-[bl/wl]
 ");
             InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
             InformationSet.ParseMode.Should().Be(ParseMode.Html);
@@ -676,7 +676,7 @@ TestLog2
 
             commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
 
-            InformationSet.Message.Should().Be(@$"Режим использования лимитов переключён в: <b>False</b>
+            InformationSet.Message.Should().Be(@$"Глобальный режим использования лимитов переключён в: <b>False</b>
 ======================
 
 Выберите интересующее действие
@@ -684,6 +684,39 @@ TestLog2
             limitsKeeperMock.Object.IsNeedLimits.Should().BeFalse();
 
             InformationSet.ButtonsSets.Should().Be((ButtonsSet.Admin, ButtonsSet.Main));
+            InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            InformationSet.AdditionalParameters.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetInformationSet_WithChangeUserLimitsModsSubDirection_ShouldReturnExpectedIInformationSet()
+        {
+            // Arrange
+            string subDirection = "СhangeUserLimitsMods";
+
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
+
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult
+            };
+
+            // Act
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
+
+            // Assert
+            CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+            CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.ChangeUserLimitsMods);
+
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+
+            InformationSet.Message.Should().Be(@$"Отключение лимитов у пользователя
+======================
+
+Введите [UserID/@TestUser]-[true/false]
+");
+            InformationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
             InformationSet.ParseMode.Should().Be(ParseMode.Html);
             InformationSet.AdditionalParameters.Should().BeNull();
         }

@@ -37,6 +37,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                 { "SendMessageToUser", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 1)) },
                 { "SendMessagesToActiveUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 2)) },
                 { "SendMessagesToAllUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 3)) },
+                { "СhangeUserLimitsMods", (x, y, z) => Task.FromResult(x.ChangeUserLimitsModsCommand(y)) },
                 { "ChangeUserState", (x, y, z) => Task.FromResult(x.ChangeUserStateCommand(y)) },
                 { "DeleteUser", (x, y, z) => Task.FromResult(x.DeleteUserCommand(y)) },
                 { "ShowStartConfiguration", (x, y, z) => Task.FromResult(x.ShowStartConfigurationCommand(y)) },
@@ -221,7 +222,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             {
                 case 1:
                     messageNavigationTarget = MessageNavigationTarget.SendMessageToUser;
-                    responseTextBuilder = new ResponseTextBuilder($"Введите [UserId/@userLogin]-[Сообщение] для отправки сообщения пользователю", "Пример: @TestUser-Тест");
+                    responseTextBuilder = new ResponseTextBuilder($"Введите сообщение для отправки пользователю", "Пример: [UserID/@TestUser]-[Сообщение]");
                     break;
 
                 case 2:
@@ -253,7 +254,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
             currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.ChangeUserState);
 
-            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Изменение black/white list у пользователя:", $"Введите [UserID/@TestUser] [bl/wl]");
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Изменение black/white list у пользователя:", $"Введите [UserID/@TestUser]-[bl/wl]");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -282,8 +283,6 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder(@$"Текущая настройка:
 {serializedConfigurationData}", "Выберите интересующее действие");
 
-
-
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -298,9 +297,23 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             LimitsKeeper.IsNeedLimits = !LimitsKeeper.IsNeedLimits;
 
             ResponseTextBuilder responseTextBuilder =
-                new ResponseTextBuilder($"Режим использования лимитов переключён в: {LimitsKeeper.IsNeedLimits.ToString().AddBold()}",
+                new ResponseTextBuilder($"Глобальный режим использования лимитов переключён в: {LimitsKeeper.IsNeedLimits.ToString().AddBold()}",
                 "Выберите интересующее действие");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
+
+            IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
+
+            return informationSet;
+        }
+
+        private IInformationSet ChangeUserLimitsModsCommand(CallBackCHTools callBackCHTools)
+        {
+            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+
+            currentUserContext.Navigation.SetMessageNavigationTarget(MessageNavigationTarget.ChangeUserLimitsMods);
+
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder("Отключение лимитов у пользователя", $"Введите [UserID/@TestUser]-[true/false]");
+            (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
 
             IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 

@@ -383,5 +383,239 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Assert
             hasSomeLimits.Should().BeFalse();
         }
+
+        [Fact]
+        public async Task IsUserTimeLimitsDisabled_WithoutDisabledUser_ShouldReturnFalse()
+        {
+            // Arrange && Act
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_WithTrue_ShouldDisableTimeLimitsForUser()
+        {
+            // Arrange && Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_WithFalse_ShouldEnableTimeLimitsForUser()
+        {
+            // Arrange
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            // Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, false, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_WithRepeatedValues_ShouldBeIdempotent()
+        {
+            // Arrange && Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabledAfterSetTrue = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, false, TestContext.Current.CancellationToken);
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, false, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabledAfterSetFalse = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabledAfterSetTrue.Should().BeTrue();
+            isUserTimeLimitsDisabledAfterSetFalse.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_ShouldNotTouchOtherUsers()
+        {
+            // Arrange && Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled1 = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+            bool isUserTimeLimitsDisabled2 = await limitsKeeper.IsUserTimeLimitsDisabled(2, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled1.Should().BeTrue();
+            isUserTimeLimitsDisabled2.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_ShouldNotChangeIsNeedLimits()
+        {
+            // Arrange
+            bool initialIsNeedLimits = limitsKeeper.IsNeedLimits;
+
+            // Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            // Assert
+            limitsKeeper.IsNeedLimits.Should().Be(initialIsNeedLimits);
+            configurationManager.IsNeedLimits.Should().Be(initialIsNeedLimits);
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimit_WithDisabledUser_ShouldNotSetUserTimeLimit()
+        {
+            // Arrange
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            // Act
+            await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, false, TestContext.Current.CancellationToken);
+
+            bool hasBlockByTimeLimit = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            DateTime? userTimeLimit = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+
+            // Assert
+            hasBlockByTimeLimit.Should().BeFalse();
+            userTimeLimit.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_WithExistingUserTimeLimit_ShouldHideLimitAndReturnItAfterEnable()
+        {
+            // Arrange 
+            await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+
+            // Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            bool hasBlockByTimeLimitWithDisabledUser = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            DateTime? userTimeLimitWithDisabledUser = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            bool hasSomeTimeLimitsWithDisabledUser = await limitsKeeper.HasSomeTimeLimitsByUser(1, TestContext.Current.CancellationToken);
+
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, false, TestContext.Current.CancellationToken);
+
+            bool hasBlockByTimeLimitWithEnabledUser = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            DateTime? userTimeLimitWithEnabledUser = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            bool hasSomeTimeLimitsWithEnabledUser = await limitsKeeper.HasSomeTimeLimitsByUser(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            hasBlockByTimeLimitWithDisabledUser.Should().BeFalse();
+            userTimeLimitWithDisabledUser.Should().BeNull();
+            hasSomeTimeLimitsWithDisabledUser.Should().BeFalse();
+
+            hasBlockByTimeLimitWithEnabledUser.Should().BeTrue();
+            userTimeLimitWithEnabledUser.Should().NotBeNull();
+            hasSomeTimeLimitsWithEnabledUser.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_WithOffIsNeedLimits_ShouldSetMarker()
+        {
+            // Arrange 
+            await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+
+            limitsKeeper.IsNeedLimits = false;
+
+            // Act
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            limitsKeeper.IsNeedLimits = true;
+
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+            bool hasBlockByTimeLimit = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled.Should().BeTrue();
+            hasBlockByTimeLimit.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task IsUserTimeLimitsDisabled_WithOffIsNeedLimits_ShouldReturnFalseForNotDisabledUser()
+        {
+            // Arrange
+            limitsKeeper.IsNeedLimits = false;
+
+            // Act
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task RemoveAllUserLimits_ShouldRemoveUserTimeLimitsDisabledMarker()
+        {
+            // Arrange
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            // Act
+            await limitsKeeper.RemoveAllUserLimits(1, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task RemoveAllUserLimits_WithDisabledUser_ShouldRemoveAllUserLimits()
+        {
+            // Arrange 
+            await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            // Act
+            await limitsKeeper.RemoveAllUserLimits(1, TestContext.Current.CancellationToken);
+
+            bool hasBlockByTimeLimit = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            DateTime? userTimeLimit = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            hasBlockByTimeLimit.Should().BeFalse();
+            userTimeLimit.Should().BeNull();
+            isUserTimeLimitsDisabled.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task RemoveAllUserLimits_ShouldNotTouchOtherUsersDisabledMarker()
+        {
+            // Arrange
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+            await limitsKeeper.SetUserTimeLimitsDisabled(2, true, TestContext.Current.CancellationToken);
+
+            // Act
+            await limitsKeeper.RemoveAllUserLimits(1, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled1 = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+            bool isUserTimeLimitsDisabled2 = await limitsKeeper.IsUserTimeLimitsDisabled(2, TestContext.Current.CancellationToken);
+
+            // Assert
+            isUserTimeLimitsDisabled1.Should().BeFalse();
+            isUserTimeLimitsDisabled2.Should().BeTrue();
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(-1)]
+        public async Task SetUserTimeLimit_WithDisabledUserAndNonPositiveDuration_ShouldThrowArgumentOutOfRangeException(int seconds)
+        {
+            // Arrange
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            Func<Task> act = async () => await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromSeconds(seconds), TestContext.Current.CancellationToken);
+
+            // Act && Assert
+            await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        }
     }
 }

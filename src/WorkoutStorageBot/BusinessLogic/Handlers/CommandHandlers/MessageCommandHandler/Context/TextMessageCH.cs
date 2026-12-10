@@ -2,6 +2,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -44,6 +45,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                { MessageNavigationTarget.SendMessagesToActiveUsers, (x, y, z)  => x.MassiveSendMessagesToUsersCommand(y, isNeedFromDB: false, z) },
                { MessageNavigationTarget.SendMessagesToAllUsers, (x, y, z)  => x.MassiveSendMessagesToUsersCommand(y, isNeedFromDB: true, z) },
                { MessageNavigationTarget.ChangeUserState, (x, y, z)  => x.ChangeUserStateCommand(y, z) },
+               { MessageNavigationTarget.ChangeUserLimitsMods, (x, y, z)  => x.ChangeUserLimitsModsCommand(y, z) },
                { MessageNavigationTarget.DeleteUser, (x, y, z)  => x.DeleteUserCommand(y, z) },
                { MessageNavigationTarget.DeleteResultsExercise, (x, y, z)  => x.DeleteResultsExerciseCommand(y, z) },
            };
@@ -53,13 +55,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
         private UserInformationRepository UserInformationRepository { get; }
         private IBotResponseSender BotResponseSender { get; }
         private IContextKeeper ContextKeeper { get; }
+        private ILimitsKeeper LimitsKeeper { get; }
 
         public TextMessageCH(EntityContext entityContext,
-                               LogsRepository logsRepository,
-                               UserInformationRepository userInformationRepository,
-                               IBotResponseSender botResponseSender,
-                               IContextKeeper contextKeeper
-                               ) 
+                             LogsRepository logsRepository,
+                             UserInformationRepository userInformationRepository,
+                             IBotResponseSender botResponseSender,
+                             IContextKeeper contextKeeper,
+                             ILimitsKeeper limitsKeeper
+                             ) 
             : base()
         {
             this.Db = entityContext;
@@ -67,6 +71,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             this.UserInformationRepository = userInformationRepository;
             this.BotResponseSender = botResponseSender;
             this.ContextKeeper = contextKeeper;
+            this.LimitsKeeper = limitsKeeper;
         }
 
         protected override async Task<IInformationSet> GetInformationSet(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
@@ -625,21 +630,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             string userIdentity = parameters[0];
             string text = parameters[1];
 
-            UserInformation? user;
-
-            if (long.TryParse(userIdentity, out long userID))
-                user = await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
-            else
-                user = await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
 
             if (user == null)
             {
-                responseTextBuilder = new ResponseTextBuilder($"Пользователь {userIdentity.AddBoldAndQuotes()} не найден!", 
-                    "Введите параметры для поиска другого пользователя");
-                buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
-
-                informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
-                return informationSet;
+                return GetInformationSetIfUserNotFound(userIdentity);
             }
 
             await this.BotResponseSender.SendSimpleNotification(user.UserId, text, cancellationToken);
@@ -712,20 +707,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             string userIdentity = parameters[0];
             string list = parameters[1];
 
-            UserInformation? user;
-
-            if (long.TryParse(userIdentity, out long userID))
-                user = await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
-            else
-                user = await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
 
             if (user == null)
             {
-                responseTextBuilder = new ResponseTextBuilder($"Пользователь {userIdentity.AddBoldAndQuotes()} не найден!", "Введите параметры для поиска другого пользователя");
-                buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
-
-                informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
-                return informationSet;
+                return GetInformationSetIfUserNotFound(userIdentity);
             }
 
             UserContext? userContext = this.ContextKeeper.GetUserContext(user.UserId);
@@ -763,6 +749,53 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
+        private async Task<IInformationSet> ChangeUserLimitsModsCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
+        {
+            MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
+            UserContext currentUserContext = textMessageCHTools.HandlerResult.CurrentUserContext;
+
+            if (AccessDenied(currentUserContext, out IInformationSet? informationSet))
+                return informationSet;
+
+            ResponseTextBuilder responseTextBuilder;
+            (ButtonsSet, ButtonsSet) buttonsSets;
+
+            messageTextBuilder.RemoveCompletely(300).WithoutServiceSymbol();
+
+            string[] parameters = messageTextBuilder.Build().Split("-", StringSplitOptions.RemoveEmptyEntries);
+
+            bool isInvalidParameters = parameters.Length != 2 || string.IsNullOrWhiteSpace(parameters[0]) || string.IsNullOrWhiteSpace(parameters[1]);
+
+            if (isInvalidParameters)
+            {
+                responseTextBuilder = new ResponseTextBuilder("Некорректные параметры для изменения режима лимитов пользователя", "Пример: @TestUser-true",
+                    "Введите параметры повторно");
+                buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
+
+                informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
+                return informationSet;
+            }
+
+            string userIdentity = parameters[0];
+            bool disabled = bool.Parse(parameters[1]);
+
+            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
+
+            if (user == null)
+            {
+                return GetInformationSetIfUserNotFound(userIdentity);
+            }
+
+            await LimitsKeeper.SetUserTimeLimitsDisabled(user.Id, disabled, cancellationToken);
+
+            responseTextBuilder = new ResponseTextBuilder($"Лимиты для пользователя {user.Username.AddBoldAndQuotes()} ({user.UserId}) отключены: {disabled.ToString().AddBold()}",
+                        "Выберите интересующее действие");
+            buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);
+
+            informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
+            return informationSet;
+        }
+
         private async Task<IInformationSet> DeleteUserCommand(TextMessageCHTools textMessageCHTools, CancellationToken cancellationToken)
         {
             MessageTextBuilder messageTextBuilder = textMessageCHTools.MessageTextBuilder;
@@ -786,20 +819,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return informationSet;
             }
 
-            UserInformation? user;
-
-            if (long.TryParse(userIdentity, out long userID))
-                user = await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
-            else
-                user = await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
 
             if (user == null)
             {
-                responseTextBuilder = new ResponseTextBuilder($"Пользователь {userIdentity.AddBoldAndQuotes()} не найден!", "Введите параметры для поиска другого пользователя");
-                buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
-
-                informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
-                return informationSet;
+                return GetInformationSetIfUserNotFound(userIdentity);
             }
 
             this.ContextKeeper.RemoveUserContext(user.UserId);
@@ -881,6 +905,19 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
 
             return informationSet;
+        }
+
+        private async Task<UserInformation?> TryGetUser(string userIdentity, CancellationToken cancellationToken)
+            => long.TryParse(userIdentity, out long userID)
+            ? await this.UserInformationRepository.GetUserInformation(userID, cancellationToken)
+            : await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+
+        private IInformationSet GetInformationSetIfUserNotFound(string userIdentity)
+        {
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Пользователь {userIdentity.AddBoldAndQuotes()} не найден!", "Введите параметры для поиска другого пользователя");
+            (ButtonsSet, ButtonsSet)  buttonsSets = (ButtonsSet.None, ButtonsSet.AdminUsers);
+
+            return new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
         }
 
         private bool AccessDenied(UserContext currentUserContext, [NotNullWhen(true)] out IInformationSet? informationSet)

@@ -137,7 +137,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             WorkoutCH workoutCH = new WorkoutCH(entityContext);
             SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, limitsKeeper, userInformationRepository);
             AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager);
-            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper, limitsKeeper);
 
             handlers = new List<UpdateHandler>()
             {

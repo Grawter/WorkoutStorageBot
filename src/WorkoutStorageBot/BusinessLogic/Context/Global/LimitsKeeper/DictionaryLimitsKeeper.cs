@@ -21,11 +21,35 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
 
         private readonly ConcurrentDictionary<(long UserId, string LimitName), DateTime> limits = new();
 
+        private readonly ConcurrentDictionary<long, byte> usersWithDisabledTimeLimits = new();
+
+        private bool IsTimeLimitsEnabledForUser(long userId)
+            => configurationManager.IsNeedLimits && !usersWithDisabledTimeLimits.ContainsKey(userId);
+
+        Task<bool> ILimitsKeeper.IsUserTimeLimitsDisabled(long userId, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return Task.FromResult(usersWithDisabledTimeLimits.ContainsKey(userId));
+        }
+
+        Task ILimitsKeeper.SetUserTimeLimitsDisabled(long userId, bool isDisabled, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (isDisabled)
+                usersWithDisabledTimeLimits.TryAdd(userId, 0);
+            else
+                usersWithDisabledTimeLimits.TryRemove(userId, out _);
+
+            return Task.CompletedTask;
+        }
+
         Task<bool> ILimitsKeeper.HasSomeTimeLimitsByUser(long userId, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!configurationManager.IsNeedLimits)
+            if (!IsTimeLimitsEnabledForUser(userId))
                 return Task.FromResult(false);
 
             DateTime currentDateTime = DateTime.UtcNow;
@@ -51,7 +75,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentException.ThrowIfNullOrWhiteSpace(limitName);
 
-            return configurationManager.IsNeedLimits
+            return IsTimeLimitsEnabledForUser(userId)
                 ? await GetUserTimeLimit(userId, limitName, cancellationToken) != null
                 : false;
         }
@@ -61,7 +85,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentException.ThrowIfNullOrWhiteSpace(limitName);
 
-            if (!configurationManager.IsNeedLimits)
+            if (!IsTimeLimitsEnabledForUser(userId))
                 return Task.FromResult<DateTime?>(null);
 
             (long, string) key = (userId, limitName);
@@ -88,7 +112,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             if (duration <= TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(duration));
 
-            if (!configurationManager.IsNeedLimits)
+            if (!IsTimeLimitsEnabledForUser(userId))
                 return Task.CompletedTask;
 
             limits[(userId, limitName)] = DateTime.UtcNow.Add(duration);
@@ -101,8 +125,12 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             cancellationToken.ThrowIfCancellationRequested();
 
             foreach ((long UserId, string LimitName) key in limits.Keys)
+            {
                 if (key.UserId == userId)
                     limits.TryRemove(key, out _);
+            }
+
+            usersWithDisabledTimeLimits.TryRemove(userId, out _);
 
             return Task.CompletedTask;
         }

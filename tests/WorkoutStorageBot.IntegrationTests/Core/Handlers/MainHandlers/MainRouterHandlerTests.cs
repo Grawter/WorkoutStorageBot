@@ -200,7 +200,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             WorkoutCH workoutCH = new WorkoutCH(entityContext);
             SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, limitsKeeperMock.Object, userInformationRepository);
             AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager);
-            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object, limitsKeeperMock.Object);
 
             MainRouterHandler mainRouterHandler = new MainRouterHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH);
 

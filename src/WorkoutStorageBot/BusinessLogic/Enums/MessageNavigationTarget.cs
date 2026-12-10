@@ -24,6 +24,7 @@
         SendMessagesToActiveUsers,
         SendMessagesToAllUsers,
         ChangeUserState,
+        ChangeUserLimitsMods,
         DeleteUser,
     }
 }

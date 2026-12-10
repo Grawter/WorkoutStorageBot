@@ -4,6 +4,8 @@
     {
         bool IsNeedLimits { get; set; }
 
+        Task<bool> IsUserTimeLimitsDisabled(long userId, CancellationToken cancellationToken);
+        Task SetUserTimeLimitsDisabled(long userId, bool isDisabled, CancellationToken cancellationToken);
         Task<bool> HasSomeTimeLimitsByUser(long userId, CancellationToken cancellationToken);
         Task<bool> HasBlockByTimeLimit(long userId, string limitName, CancellationToken cancellationToken);
         Task<DateTime?> GetUserTimeLimit(long userId, string limitName, CancellationToken cancellationToken);

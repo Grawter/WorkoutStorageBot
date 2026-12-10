@@ -6,6 +6,7 @@ using Moq;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
@@ -40,6 +41,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
         private readonly Mock<IContextKeeper> contextKeeperMock;
 
+        private readonly Mock<ILimitsKeeper> limitsKeeperMock;
+
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
 
         private readonly CommandHandlerTools commandHandlerTools;
@@ -57,6 +60,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
             Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
 
             contextKeeperMock = new();
+            limitsKeeperMock = new();
             botResponseSenderMock = new();
 
             logsRepository = new LogsRepository(entityContext);
@@ -77,7 +81,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 },
             };
 
-            textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object);
+            textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object, limitsKeeperMock.Object);
         }
 
         [Theory]
@@ -1659,6 +1663,115 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
                     builder.TestUserInformation.WhiteList.Should().BeTrue();
                     builder.TestUserInformation.BlackList.Should().BeFalse();
+                }
+
+                informationSet.ButtonsSets.Should().Be((ButtonsSet.AdminUsers, ButtonsSet.Admin));
+            }
+
+            userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);
+            userContext.Navigation.QueryFrom.Should().Be(queryFrom);
+
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+
+            informationSet.ParseMode.Should().Be(ParseMode.Html);
+            informationSet.AdditionalParameters.Should().BeNull();
+        }
+
+        [Theory]
+        [InlineData("Other-Bad-Arguments")]
+        [InlineData("22-true")]
+        [InlineData("22-false")]
+        [InlineData("@NotFoundUser-true")]
+        [InlineData("@NotFoundUser-false")]
+        [InlineData("1-true")]
+        [InlineData("1-false")]
+        [InlineData("@TestUsername-true")]
+        [InlineData("@TestUsername-false")]
+        public async Task GetInformationSet_WithChangeUserLimitsModsNavigationTarget_ShouldReturnExpectedIInformationSet(string data)
+        {
+            // Arrange
+            string[] parameters = data.Split("-", StringSplitOptions.RemoveEmptyEntries);
+
+            string userIdentity = parameters[0];
+            string text = parameters[1];
+
+            QueryFrom queryFrom = QueryFrom.NoMatter;
+            MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.ChangeUserLimitsMods;
+
+            UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
+
+            userContext.Navigation.SetMessageNavigationTarget(messageNavigationTarget);
+            userContext.Navigation.SetQueryFrom(queryFrom);
+
+            MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
+
+            contextKeeperMock.Setup(x => x.GetUserContext(builder.TestUserInformation.UserId)).Returns(userContext);
+
+            TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
+            {
+                HandlerResult = commandHandlerTools.HandlerResult,
+                MessageTextBuilder = messageTextBuilder
+            };
+
+            // Act
+            await textMessageCH.Process(textMessageCHTools, TestContext.Current.CancellationToken);
+
+            IInformationSet? informationSet = commandHandlerTools.HandlerResult.InformationSet;
+            informationSet.Should().NotBeNull();
+
+            // Assert
+            if (data == "Other-Bad-Arguments")
+            {
+                informationSet.Message.Should().Be(@$"Некорректные параметры для изменения режима лимитов пользователя
+======================
+Пример: @TestUser-true
+======================
+
+Введите параметры повторно
+");
+                informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
+
+                userContext.UserInformation.WhiteList.Should().BeFalse();
+                userContext.UserInformation.BlackList.Should().BeFalse();
+
+                builder.TestUserInformation.WhiteList.Should().BeFalse();
+                builder.TestUserInformation.BlackList.Should().BeFalse();
+            }
+            else if (data.Contains("22") || data.Contains("NotFoundUser"))
+            {
+                informationSet.Message.Should().Be(@$"Пользователь {userIdentity.AddBoldAndQuotes()} не найден!
+======================
+
+Введите параметры для поиска другого пользователя
+");
+
+                informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.AdminUsers));
+
+                userContext.UserInformation.WhiteList.Should().BeFalse();
+                userContext.UserInformation.BlackList.Should().BeFalse();
+
+                builder.TestUserInformation.WhiteList.Should().BeFalse();
+                builder.TestUserInformation.BlackList.Should().BeFalse();
+            }
+            else if (data.Contains("1") || data.Contains("TestUsername"))
+            {
+                if (text == "true")
+                {
+                    informationSet.Message.Should().Be(@$"Лимиты для пользователя {userContext.UserInformation.Username.AddBoldAndQuotes()} ({userContext.UserInformation.UserId}) отключены: {"True".AddBold()}
+======================
+
+Выберите интересующее действие
+");
+                    limitsKeeperMock.Verify(x => x.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken), Times.Once);
+                }
+                else if (text == "false")
+                {
+                    informationSet.Message.Should().Be(@$"Лимиты для пользователя {userContext.UserInformation.Username.AddBoldAndQuotes()} ({userContext.UserInformation.UserId}) отключены: {"False".AddBold()}
+======================
+
+Выберите интересующее действие
+");
+                    limitsKeeperMock.Verify(x => x.SetUserTimeLimitsDisabled(1, false, TestContext.Current.CancellationToken), Times.Once);
                 }
 
                 informationSet.ButtonsSets.Should().Be((ButtonsSet.AdminUsers, ButtonsSet.Admin));
