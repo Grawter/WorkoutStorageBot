@@ -2,7 +2,7 @@
 {
     internal interface IDTODomain : IDTOByEntity
     {
-        public string Name { get; set; }
-        public bool IsArchive { get; set; }
+        string Name { get; set; }
+        bool IsArchive { get; set; }
     }
 }

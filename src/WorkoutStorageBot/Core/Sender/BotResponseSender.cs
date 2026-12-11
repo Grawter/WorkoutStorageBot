@@ -17,7 +17,7 @@ namespace WorkoutStorageBot.Core.Sender
 
         private readonly ITelegramBotClient botClient;
 
-        public async Task SendResponse(long chatId, IInformationSet messageInformationSetting, UserContext currentUserContext, CancellationToken cancellationToken)
+        internal async Task SendResponse(long chatId, IInformationSet messageInformationSetting, UserContext currentUserContext, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(messageInformationSetting);
             ArgumentNullException.ThrowIfNull(currentUserContext);
@@ -55,7 +55,7 @@ namespace WorkoutStorageBot.Core.Sender
             }
         }
 
-        public async Task SendSimpleMassiveNotification(IEnumerable<string> chatIDs, string message, CancellationToken cancellationToken)
+        internal async Task SendSimpleMassiveNotification(IEnumerable<string> chatIDs, string message, CancellationToken cancellationToken)
         {
             foreach (string ownerChatId in chatIDs)
             {
@@ -63,7 +63,7 @@ namespace WorkoutStorageBot.Core.Sender
             }
         }
 
-        public async Task SendSimpleMassiveNotification(IEnumerable<long> chatIDs, string message, CancellationToken cancellationToken)
+        internal async Task SendSimpleMassiveNotification(IEnumerable<long> chatIDs, string message, CancellationToken cancellationToken)
         {
             foreach (long ownerChatId in chatIDs)
             {
@@ -71,7 +71,7 @@ namespace WorkoutStorageBot.Core.Sender
             }
         }
 
-        public async Task SendSimpleNotification(string chatID, string message, CancellationToken cancellationToken)
+        internal async Task SendSimpleNotification(string chatID, string message, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNullOrWhiteSpace(chatID);
             ArgumentNullException.ThrowIfNullOrWhiteSpace(message);
@@ -79,7 +79,7 @@ namespace WorkoutStorageBot.Core.Sender
             await botClient.SendMessage(chatID, message, cancellationToken: cancellationToken);
         }
 
-        public async Task SendSimpleNotification(long chatID, string message, CancellationToken cancellationToken)
+        internal async Task SendSimpleNotification(long chatID, string message, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNullOrWhiteSpace(message);
 
@@ -89,7 +89,7 @@ namespace WorkoutStorageBot.Core.Sender
         /// <summary>
         /// Не обязательно. Чтобы не было анимации "зависание кнопки" в ТГ боте
         /// </summary>
-        public async Task AnswerCallbackQuery(string callbackQueryID, CancellationToken cancellationToken)
+        internal async Task AnswerCallbackQuery(string callbackQueryID, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNullOrWhiteSpace(callbackQueryID);
 
@@ -111,5 +111,28 @@ namespace WorkoutStorageBot.Core.Sender
 
             return originalText;
         }
+
+        Task IBotResponseSender.SendResponse(long chatId, IInformationSet messageInformationSetting, UserContext currentUserContext, CancellationToken cancellationToken)
+            => SendResponse(chatId, messageInformationSetting, currentUserContext, cancellationToken);
+        
+
+        Task IBotResponseSender.SendSimpleMassiveNotification(IEnumerable<string> chatIDs, string message, CancellationToken cancellationToken)
+            => SendSimpleMassiveNotification(chatIDs, message, cancellationToken);
+        
+
+        Task IBotResponseSender.SendSimpleMassiveNotification(IEnumerable<long> chatIDs, string message, CancellationToken cancellationToken)
+            => SendSimpleMassiveNotification(chatIDs, message, cancellationToken);
+
+
+        Task IBotResponseSender.SendSimpleNotification(string chatID, string message, CancellationToken cancellationToken)
+            => SendSimpleNotification(chatID, message, cancellationToken);
+
+
+        Task IBotResponseSender.SendSimpleNotification(long chatID, string message, CancellationToken cancellationToken)
+            => SendSimpleNotification(chatID, message, cancellationToken);
+        
+
+        Task IBotResponseSender.AnswerCallbackQuery(string callbackQueryID, CancellationToken cancellationToken)
+            => AnswerCallbackQuery(callbackQueryID, cancellationToken);
     }
 }

@@ -37,9 +37,12 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper
         IEnumerable<long> IContextKeeper.GetUserIdsFromUserContexts()
             => memoryCacheContextStore.Keys.Cast<long>();
 
-        public void Dispose()
+        internal void Dispose()
         {
             memoryCacheContextStore.Dispose();
         }
+
+        void IDisposable.Dispose() 
+            => Dispose();
     }
 }

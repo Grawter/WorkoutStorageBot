@@ -24,9 +24,14 @@ namespace WorkoutStorageBot.Model.DTO.InformationSetForSend
             AdditionalParameters = additionalParameters;
         }
 
-        public string Message { get; }
-        public ParseMode ParseMode { get; }
-        public (ButtonsSet buttonsSet, ButtonsSet backButtonsSet) ButtonsSets { get; }
-        public Dictionary<string, string>? AdditionalParameters { get; }
+        internal string Message { get; }
+        internal ParseMode ParseMode { get; }
+        internal (ButtonsSet buttonsSet, ButtonsSet backButtonsSet) ButtonsSets { get; }
+        internal Dictionary<string, string>? AdditionalParameters { get; }
+
+        string IInformationSet.Message => Message;
+        ParseMode IInformationSet.ParseMode => ParseMode;
+        (ButtonsSet buttonsSet, ButtonsSet backButtonsSet) IInformationSet.ButtonsSets => ButtonsSets;
+        Dictionary<string, string>? IInformationSet.AdditionalParameters => AdditionalParameters;
     }
 }

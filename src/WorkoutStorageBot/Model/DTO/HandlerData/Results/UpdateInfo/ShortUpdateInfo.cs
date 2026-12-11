@@ -33,10 +33,16 @@ namespace WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo
 
         internal MessageType MessageType { get; }
 
-        public UpdateType UpdateType { get; }
+        internal UpdateType UpdateType { get; }
 
-        public bool IsExpectedType { get; }
+        internal bool IsExpectedType { get; }
 
-        public Update Update { get; }
+        internal Update Update { get; }
+
+        UpdateType IUpdateInfo.UpdateType => UpdateType;
+
+        bool IUpdateInfo.IsExpectedType => IsExpectedType;
+
+        Update IUpdateInfo.Update => Update;
     }
 }

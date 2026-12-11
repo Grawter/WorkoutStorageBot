@@ -4,11 +4,11 @@
     {
         private readonly CancellationTokenSource _cts = new();
 
-        public CancellationToken CancellationToken => _cts.Token;
+        internal CancellationToken CancellationToken => _cts.Token;
 
-        public void Cancel() => _cts.Cancel();
+        internal void Cancel() => _cts.Cancel();
 
-        public void Dispose()
+        internal void Dispose()
         {
             try 
             { 
@@ -19,6 +19,9 @@
             }
 
             _cts.Dispose();
-        } 
+        }
+
+        void IDisposable.Dispose() 
+            => Dispose();
     }
 }
