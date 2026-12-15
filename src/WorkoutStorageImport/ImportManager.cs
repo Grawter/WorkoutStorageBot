@@ -18,13 +18,17 @@ namespace WorkoutStorageImport
 
         private readonly EntityContext EntityContext;
 
-        internal string ImportResult { get; private set; } = "Результат будет сформирован после вызова 'StartMigration()'";
+        internal string ImportResult { get; private set; } = "Результат будет сформирован после вызова метода 'ExecuteImport'";
 
         internal void ExecuteImport(UserInformation userInformation, string inputStr, JsonSerializerOptions? options = null)
         {
+            if (!EntityContext.UsersInformation.Any(x => x.Id == userInformation.Id))
+                throw new InvalidOperationException($"UserInformation с Id={userInformation.Id} отсутствует в БД.");
+
             DTOUserInformation DTOUserInformation = DeserializationWorkout(inputStr, options);
 
-            Import(userInformation, DTOUserInformation.Cycles);
+            ValidateData(userInformation, DTOUserInformation.Cycles);
+            ImportData(userInformation, DTOUserInformation.Cycles);
         }
 
         private DTOUserInformation DeserializationWorkout(string workoutStr, JsonSerializerOptions? options)
@@ -40,7 +44,53 @@ namespace WorkoutStorageImport
             return DTOUserInformation;
         }
 
-        private void Import(UserInformation userInformation, List<Cycle> cycles)
+        private void ValidateData(UserInformation userInformation, List<Cycle> cycles)
+        {
+            foreach (Cycle cycle in cycles)
+            {
+                if (cycle.UserInformationId != userInformation.Id)
+                    throw new InvalidOperationException(
+                        $"Не соответствие! Cycle.Id={cycle.Id}: Cycle.UserInformationId={cycle.UserInformationId} != UserInformation.Id={userInformation.Id}");
+
+                if (cycle.Days == null)
+                {
+                    continue;
+                }
+
+                foreach (Day day in cycle.Days)
+                {
+                    if (day.CycleId != cycle.Id)
+                        throw new InvalidOperationException(
+                            $"Не соответствие! Day.Id={day.Id}: CycleId={day.CycleId} != Cycle.Id={cycle.Id}");
+
+                    if (day.Exercises == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (Exercise exercise in day.Exercises)
+                    {
+                        if (exercise.DayId != day.Id)
+                            throw new InvalidOperationException(
+                                $"Не соответствие! Exercise.Id={exercise.Id}: DayId={exercise.DayId} != Day.Id={day.Id}");
+
+                        if (exercise.ResultsExercise == null)
+                        {
+                            continue;
+                        }
+
+                        foreach (ResultExercise re in exercise.ResultsExercise)
+                        {
+                            if (re.ExerciseId != exercise.Id)
+                                throw new InvalidOperationException(
+                                    $"Не соответствие! ResultExercise.Id={re.Id}: ExerciseId={re.ExerciseId} != Exercise.Id={exercise.Id}");
+                        }
+                    }
+                }
+            }
+        }
+
+        private void ImportData(UserInformation userInformation, List<Cycle> cycles)
         {
             DateTime currentDate = DateTime.Now;
 
@@ -48,17 +98,30 @@ namespace WorkoutStorageImport
 
             foreach (Cycle cycle in cycles)
             {
-                cycle.UserInformationId = userInformation.Id;
-
                 ProcessEntity(cycle, userInformation.Id, currentDate, ref countCycles);
+
+                if (cycle.Days == null)
+                {
+                    continue;
+                }
 
                 foreach (Day day in cycle.Days)
                 {
                     ProcessEntity(day, userInformation.Id, currentDate, ref countDays);
 
+                    if (day.Exercises == null)
+                    {
+                        continue;
+                    }
+
                     foreach (Exercise exercise in day.Exercises)
                     {
                         ProcessEntity(exercise, userInformation.Id, currentDate, ref countExercise);
+
+                        if (exercise.ResultsExercise == null)
+                        {
+                            continue;
+                        }
 
                         foreach (ResultExercise resultExercise in exercise.ResultsExercise)
                         {
@@ -71,8 +134,6 @@ namespace WorkoutStorageImport
             EntityContext.SaveChanges();
 
             ImportResult = GetImportResult(userInformation, countCycles, countDays, countExercise, countResultExercise);
-
-            return;
         }
 
         private void ProcessEntity(IEntity entityDomain, int userInformationId, DateTime currentDate, ref int countAddedEntityDomain)
@@ -86,49 +147,85 @@ namespace WorkoutStorageImport
 
         private bool TryAddIfEntityDomainIsUnique(IEntity entityDomain)
         {
-            bool entityWasAdded = false;
+            bool entityIsNewForImport = false;
 
             switch (entityDomain)
             {
                 case Cycle cycle:
-                    if (!EntityContext.Cycles.Any(x => x.Id == cycle.Id))
+                    if (EntityContext.Cycles.Any(x => x.Id == cycle.Id))
+                    {
+                        break;
+                    }    
+
+                    if (EntityContext.Cycles.Local.Any(x => x.Id == cycle.Id))
+                    {
+                        entityIsNewForImport = true;
+                    }
+                    else
                     {
                         EntityContext.Cycles.Add(cycle);
-                        entityWasAdded = true;
+                        entityIsNewForImport = true;
                     }
-                        
-                break;
+
+                    break;
                 case Day day:
-                    if (!EntityContext.Days.Any(x => x.Id == day.Id))
+                    if (EntityContext.Days.Any(x => x.Id == day.Id))
+                    {
+                        break;
+                    }
+
+                    if (EntityContext.Days.Local.Any(x => x.Id == day.Id))
+                    {
+                        entityIsNewForImport = true;
+                    }
+                    else
                     {
                         EntityContext.Days.Add(day);
-                        entityWasAdded = true;
+                        entityIsNewForImport = true;
                     }
 
                     break;
 
                 case Exercise exercise:
-                    if (!EntityContext.Exercises.Any(x => x.Id == exercise.Id))
+                    if (EntityContext.Exercises.Any(x => x.Id == exercise.Id))
+                    {
+                        break;
+                    }
+
+                    if (EntityContext.Exercises.Local.Any(x => x.Id == exercise.Id))
+                    {
+                        entityIsNewForImport = true;
+                    }
+                    else
                     {
                         EntityContext.Exercises.Add(exercise);
-                        entityWasAdded = true;
+                        entityIsNewForImport = true;
                     }
-                        
+
                     break;
 
                 case ResultExercise resultExercise:
-                    if (!EntityContext.ResultsExercises.Any(x => x.Id == resultExercise.Id))
+                    if (EntityContext.ResultsExercises.Any(x => x.Id == resultExercise.Id))
+                    {
+                        break;
+                    }
+
+                    if (EntityContext.ResultsExercises.Local.Any(x => x.Id == resultExercise.Id))
+                    {
+                        entityIsNewForImport = true;
+                    }
+                    else
                     {
                         EntityContext.ResultsExercises.Add(resultExercise);
-                        entityWasAdded = true;
+                        entityIsNewForImport = true;
                     }
-                        
+
                     break;
                 default:
                     throw new NotImplementedException($"Неожиданный entityDomain: {entityDomain.GetType().FullName}");
             }
 
-            return entityWasAdded;
+            return entityIsNewForImport;
         }
 
         private void AddImportInfoEntry(IEntity entityDomain, int userInformationId, DateTime currentDate)
@@ -142,24 +239,6 @@ namespace WorkoutStorageImport
             };
 
             EntityContext.ImportInfo.Add(importInfo);
-        }
-
-        internal string GetDomainTypeName(IEntity entityDomain)
-        {
-            string domainTypeName;
-
-            if (entityDomain is IDomain domain)
-                domainTypeName = domain.Name;
-            else
-            {
-                domainTypeName = entityDomain switch
-                {
-                    ResultExercise => nameof(ResultExercise),
-                    _ => throw new NotImplementedException($"Неожиданный entityDomain: {entityDomain.GetType().FullName}")
-                };
-            }
-
-            return domainTypeName;
         }
 
         private string GetImportResult(UserInformation userInformation, int countCycles, int countDays, int countExercise, int countResultExercise)

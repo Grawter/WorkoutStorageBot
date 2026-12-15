@@ -10,7 +10,10 @@ namespace WorkoutStorageImport
 
         static void Main(string[] args)
         {
-            EntityContext entityContext = GetValueFromInput("Введите connectionString для БД", GetEntityContext); // GetEntityContext("Data Source= Workout Storage.db");
+            int dbApp = GetValueFromInput(@"Выберите базу данных. Введите:
+1, если Sqlite", GetDbType);
+
+            EntityContext entityContext = GetValueFromInput("Введите connectionString для БД", GetEntityContext, dbApp); // GetEntityContext("Data Source= Workout Storage.db");
 
             string workoutStr = GetValueFromInput("Введите расположение .json файла с тренироваками для миграции в ДБ", GetWorkoutStr); // "./Workout.json";
 
@@ -81,10 +84,33 @@ namespace WorkoutStorageImport
             }
         }
 
+        private static int GetDbType(string typeDbStr, params object[] additionalParams)
+        {
+            if (!int.TryParse(typeDbStr, out int dbApp))
+                throw new ExpectedException($"Не удалось распарсить в int значение '{typeDbStr}'");
+
+            if (dbApp < 1 || dbApp > 1)
+                throw new ExpectedException($"Некорректное значение базы данных: '{typeDbStr}'");
+
+            return dbApp;
+        }
+
         private static EntityContext GetEntityContext(string connectionString, params object[] additionalParams)
         {
+            int dbApp = (int)additionalParams[0];
+
             DbContextOptionsBuilder<EntityContext> optionsBuilder = new DbContextOptionsBuilder<EntityContext>();
-            DbContextOptions<EntityContext> options = optionsBuilder.UseSqlite(connectionString).Options;
+            DbContextOptions<EntityContext> options;
+
+            switch (dbApp)
+            {
+                case 1:
+                    options = optionsBuilder.UseSqlite(connectionString).Options;
+                    break;
+                default:
+                    throw new ExpectedException($"Некорректное значение базы данных: '{dbApp}'");
+            }
+
             EntityContext db = new EntityContext(options);
 
             return db;
@@ -113,14 +139,14 @@ namespace WorkoutStorageImport
                 throw new ExpectedException($"Не удалось распарсить в int значение '{typeIDStr}'");
 
             if (typeID < 1 || typeID > 3)
-                throw new ExpectedException($"Некорректное значение '{typeIDStr}'");
+                throw new ExpectedException($"Некорректное значение условия для поиска пользователя: '{typeIDStr}'");
 
             return typeID;
         }
 
         private static UserInformation GetUserInformation(string userCondition, params object[] additionalParams)
         {
-            int typeCondition = Convert.ToInt32(additionalParams[0]);
+            int typeCondition = (int)additionalParams[0];
 
             EntityContext entityContext = (EntityContext)additionalParams[1];
 
@@ -129,19 +155,25 @@ namespace WorkoutStorageImport
             switch (typeCondition)
             {
                 case 1:
-                    int ID = Convert.ToInt32(userCondition);
+                    if (!int.TryParse(userCondition, out int ID))
+                    {
+                        throw new ExpectedException($"Не удалось распарсить '{userCondition}' в int");
+                    }
 
                     userInformation = entityContext.UsersInformation.FirstOrDefault(x => x.Id == ID);
                     break;
                 case 2:
-                    long telegramID = Convert.ToInt64(userCondition);
-
+                    if (!long.TryParse(userCondition, out long telegramID))
+                    {
+                        throw new ExpectedException($"Не удалось распарсить '{userCondition}' в long");
+                    }
+                        
                     userInformation = entityContext.UsersInformation.FirstOrDefault(x => x.UserId == telegramID);
                     break;
                 case 3:
-                    string userName = Convert.ToString(userCondition);
+                    string userName = userCondition;
 
-                    userInformation = entityContext.UsersInformation.FirstOrDefault(x => string.Equals(x.Username, userName, StringComparison.Ordinal));
+                    userInformation = entityContext.UsersInformation.FirstOrDefault(x => x.Username == userName);
                     break;
                 default:
                     throw new ExpectedException($"Неизвестный тип условия для поиска UserInformation: '{typeCondition}'");
