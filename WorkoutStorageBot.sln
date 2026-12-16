@@ -12,6 +12,9 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{36D591C7-65C7-A0D1-1CBC-10CDE441BDC8}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{D534C5AD-4E17-48CE-950B-112809036275}"
+	ProjectSection(SolutionItems) = preProject
+		tests\Directory.Build.props = tests\Directory.Build.props
+	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkoutStorageBot.UnitTests", "tests\WorkoutStorageBot.UnitTests\WorkoutStorageBot.UnitTests.csproj", "{CEDC362C-F803-46AD-BBE3-B6990E4DECDF}"
 EndProject
