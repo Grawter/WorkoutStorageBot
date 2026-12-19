@@ -84,7 +84,8 @@ namespace WorkoutStorageBot.UnitTests.Builders
                 FirstName = "John",
                 Username = "johndoe",
                 WhiteList = true,
-                BlackList = true
+                BlackList = true,
+                TimeZoneId = "Europe/Moscow"
             };
 
             dtoTestUserInformationWasInit = true;

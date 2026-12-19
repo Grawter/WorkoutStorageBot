@@ -68,6 +68,7 @@ namespace WorkoutStorageBot.Application.Configuration
 
             settings.NotifyOwnersAboutCriticalErrors = bool.Parse(
                 GetRequiredValue(notifications["NotifyOwnersAboutCriticalErrors"], "Не удалось получить флаг уведомления о критических ошибках"));
+
             settings.NotifyOwnersAboutRuntimeErrors = bool.Parse(
                 GetRequiredValue(notifications["NotifyOwnersAboutRuntimeErrors"], "Не удалось получить флаг уведомления о ошибках рантайма"));
         }
@@ -75,6 +76,7 @@ namespace WorkoutStorageBot.Application.Configuration
         private static void CreateVolumeDirectory(string path)
         {
             string? directory = Path.GetDirectoryName(path);
+
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 Directory.CreateDirectory(directory);
         }

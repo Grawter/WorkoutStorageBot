@@ -10,6 +10,9 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
 {
     public class SharedExercisesAndResultsLogicHelperTests
     {
+        private readonly TimeProvider timeProvider = TimeProvider.System;
+        private readonly TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+
         [Fact]
         public void GetAllUserExercisesIds_ShouldReturnExpectedAllExercisesIDs()
         {
@@ -146,7 +149,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = string.Empty;
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, currentExerciseMode);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, currentExerciseMode, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -163,7 +166,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "Abc";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, currentExerciseMode);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, currentExerciseMode, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -177,7 +180,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "11 abc 13";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.Count);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.Count, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -191,7 +194,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "11 12 13";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.Count);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.Count, timeProvider);
 
             // Assert
             result.ResultsExercise.Should().HaveCount(3);
@@ -219,7 +222,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "11 12 13";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -233,7 +236,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "11 12;ab 14";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -247,7 +250,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "11 12;13 ab";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -263,7 +266,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = isNeedAdditionalSpace ? "11 12; 13 14" : "11 12;13 14";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.WeightCount, timeProvider);
 
             // Assert
             result.ResultsExercise.Should().HaveCount(2);
@@ -286,7 +289,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "12:34";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.Timer);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.Timer, timeProvider);
 
             // Assert
             result.Error.Should().NotBeNullOrWhiteSpace();
@@ -300,7 +303,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             string text = "Abcd 12:34 ...";
 
             // Act
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.FreeResult);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(text, ExercisesMods.FreeResult, timeProvider);
 
             // Assert
             result.ResultsExercise.Should().HaveCount(1);
@@ -368,7 +371,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
             IQueryable<ResultExercise> results = new List<ResultExercise>().AsQueryable();
 
             // Act
-            string resultText = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(results);
+            string resultText = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(results, timeZone);
 
             // Assert
             resultText.Should().Be("Нет информации для данного дня");
@@ -408,7 +411,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
 => Abc2";
 
             // Act
-            string resultText = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(results);
+            string resultText = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(results, timeZone);
 
             // Assert
             resultText.Should().Be(expectedResultText);
@@ -446,7 +449,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.SharedBusinessLogic
 => Abc2";
 
             // Act
-            string resultText = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(results);
+            string resultText = SharedExercisesAndResultsLogicHelper.GetInformationAboutLastDay(results, timeZone);
 
             // Assert
             resultText.Should().Be(expectedResultText);

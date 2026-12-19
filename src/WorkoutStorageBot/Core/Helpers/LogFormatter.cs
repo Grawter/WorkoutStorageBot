@@ -5,7 +5,7 @@ namespace WorkoutStorageBot.Core.Helpers
 {
     internal static class LogFormatter
     {
-        internal static string ConvertLogToStr(Log log, int maxLength = 0)
+        internal static string ConvertLogToStr(Log log, TimeZoneInfo timeZone, int maxLength = 0)
         {
             string[] partsOfContext = log.SourceContext.Split(['.'], StringSplitOptions.RemoveEmptyEntries);
             string lastContext = string.Empty; 
@@ -25,8 +25,10 @@ namespace WorkoutStorageBot.Core.Helpers
                 ? $"{log.Message.Substring(0, maxLength)}..." 
                 : log.Message;
 
+            string userLocalDateTimeStr = TimeHelper.FormatUtcAsUserLocalDateTime(log.DateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+
             string logStr = 
-                @$"[{log.Id}] [{log.LogLevel}] [{log.EventID}] [{log.DateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{from}] [{lastContext}]:
+                @$"[{log.Id}] [{log.LogLevel}] [{log.EventID}] [{userLocalDateTimeStr}] [{from}] [{lastContext}]:
 {logMessage}";
 
             return logStr;

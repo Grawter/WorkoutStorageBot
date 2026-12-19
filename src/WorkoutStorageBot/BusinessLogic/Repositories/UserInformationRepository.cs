@@ -95,7 +95,8 @@ namespace WorkoutStorageBot.BusinessLogic.Repositories
                 FirstName = user.FirstName,
                 Username = string.IsNullOrWhiteSpace(user.Username) ? "Empty" : $"@{user.Username}",
                 WhiteList = false,
-                BlackList = false
+                BlackList = false,
+                TimeZoneId = "Europe/Moscow",
             };
 
             await db.UsersInformation.AddAsync(newUser, cancellationToken);

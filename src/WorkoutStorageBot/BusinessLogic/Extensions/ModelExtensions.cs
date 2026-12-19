@@ -17,6 +17,7 @@ namespace WorkoutStorageBot.BusinessLogic.Extensions
                 Username = userInformation.Username,
                 WhiteList = userInformation.WhiteList,
                 BlackList = userInformation.BlackList,
+                TimeZoneId = userInformation.TimeZoneId,
             };
 
             newDTOUserInformation.Cycles = userInformation.Cycles.Count > 0
@@ -152,6 +153,7 @@ namespace WorkoutStorageBot.BusinessLogic.Extensions
                 Username = userInformation.Username,
                 WhiteList = userInformation.WhiteList,
                 BlackList = userInformation.BlackList,
+                TimeZoneId = userInformation.TimeZoneId,
             };
 
             newUserInformation.Cycles = userInformation.Cycles.Count > 0

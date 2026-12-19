@@ -152,6 +152,7 @@ Domains:
 | Username : string   |      | IsActive : bool               |      | IsArchive : bool    |      | DayId (FK) : int      |      | FreeResult : string?   |
 | WhiteList : bool    |      | IsArchive : bool              |      |                     |      | IsArchive : bool      |      | DateTime : DateTime    |
 | BlackList : bool    |      |                               |      |                     |      |                       |      | ExerciseId (FK) : int  |
+| TimeZoneId : string |      |                               |      |                     |      |                       |      |                        |
 +---------------------+      +-------------------------------+      +---------------------+      +-----------------------+      +------------------------+
 
 ==========================================================================================================================================================

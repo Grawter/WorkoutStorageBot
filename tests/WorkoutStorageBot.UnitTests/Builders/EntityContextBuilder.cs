@@ -151,7 +151,8 @@ namespace WorkoutStorageBot.UnitTests.Builders
                 Username = "@TestUsername",
                 UserId = 1,
                 WhiteList = whiteList,
-                BlackList = blackList
+                BlackList = blackList,
+                TimeZoneId = "Europe/Moscow"
             };
 
             Context.UsersInformation.Add(testUserInformation);
@@ -166,8 +167,8 @@ namespace WorkoutStorageBot.UnitTests.Builders
         {
             testUserInformations =
             [
-                new UserInformation() { FirstName = "TestFirstName1", Username = "@TestUsername1" },
-                new UserInformation() { FirstName = "TestFirstName2", Username = "@TestUsername2" },
+                new UserInformation() { FirstName = "TestFirstName1", Username = "@TestUsername1", TimeZoneId = "Europe/Moscow" },
+                new UserInformation() { FirstName = "TestFirstName2", Username = "@TestUsername2", TimeZoneId = "Europe/Moscow" },
             ];
 
             Context.UsersInformation.AddRange(testUserInformations);

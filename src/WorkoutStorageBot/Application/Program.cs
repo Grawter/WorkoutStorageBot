@@ -44,12 +44,13 @@ namespace WorkoutStorageBot.Application
                 });
 
                 await botRequestRecipient.StartReceiving();
+
                 await host.RunAsync();
             }
             catch (Exception ex)
             {
                 LogManager.GetLogger("Startup").Fatal(ex, "Критическая ошибка при запуске бота");
-                throw;   
+                throw;
             }
             finally
             {
@@ -96,7 +97,8 @@ namespace WorkoutStorageBot.Application
         private static void AddStorageDataToolsToDI(IServiceCollection serviceCollection, ConfigurationData configurationData)
         {
             serviceCollection.AddDbContext<EntityContext>(options => options.UseSqlite(configurationData.DB.ConnectionString)
-                                                                                           .EnableSensitiveDataLogging(false));
+                             .EnableSensitiveDataLogging(false));
+
             serviceCollection.AddSingleton<IContextKeeper>(_ => GetContextKeeper(configurationData.Bot.IsNeedCacheContext));
 
             serviceCollection.AddSingleton<ILimitsKeeper, DictionaryLimitsKeeper>();
@@ -106,6 +108,7 @@ namespace WorkoutStorageBot.Application
         {
             serviceCollection.AddSingleton<ConfigurationManager>(sp => new ConfigurationManager(sp.GetRequiredService<ILogger<ConfigurationManager>>(),
                                                                                                 configurationData));
+
             serviceCollection.AddSingleton<AccessChecker>();
         }
 
@@ -114,6 +117,8 @@ namespace WorkoutStorageBot.Application
             serviceCollection.AddSingleton<CancellationManager>();
 
             serviceCollection.AddScoped<UpdateManager>();
+
+            serviceCollection.AddSingleton(TimeProvider.System);
         }
 
         private static void AddTelegramToolsToDI(IServiceCollection serviceCollection, string telegramBotToken)

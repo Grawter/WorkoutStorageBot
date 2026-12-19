@@ -84,6 +84,10 @@ namespace WorkoutStorageImport
                             if (re.ExerciseId != exercise.Id)
                                 throw new InvalidOperationException(
                                     $"Не соответствие! ResultExercise.Id={re.Id}: ExerciseId={re.ExerciseId} != Exercise.Id={exercise.Id}");
+
+                            if (re.DateTime.Kind != DateTimeKind.Utc)
+                                throw new InvalidOperationException(
+                                    $"Файл импорта устаревшего формата: ResultExercise.Id={re.Id} содержит дату без UTC (Kind={re.DateTime.Kind}). Импорт таких файлов не поддерживается.");
                         }
                     }
                 }
@@ -92,7 +96,7 @@ namespace WorkoutStorageImport
 
         private void ImportData(UserInformation userInformation, List<Cycle> cycles)
         {
-            DateTime currentDate = DateTime.Now;
+            DateTime currentDate = DateTime.UtcNow;
 
             int countCycles = 0, countDays = 0, countExercise = 0, countResultExercise = 0;
 
@@ -155,7 +159,7 @@ namespace WorkoutStorageImport
                     if (EntityContext.Cycles.Any(x => x.Id == cycle.Id))
                     {
                         break;
-                    }    
+                    }
 
                     if (EntityContext.Cycles.Local.Any(x => x.Id == cycle.Id))
                     {

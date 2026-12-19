@@ -8,6 +8,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
 {
     public class LimitsKeeperTests
     {
+        private readonly TimeProvider timeProvider = TimeProvider.System;
         private readonly Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock;
         private readonly ConfigurationManager configurationManager;
         private readonly ILimitsKeeper limitsKeeper;
@@ -19,7 +20,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             ConfigurationData configurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" }, Bot = new BotSettings() { IsNeedLimits = true, Token = "" } };
             configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
 
-            limitsKeeper = new DictionaryLimitsKeeper(configurationManager);
+            limitsKeeper = new DictionaryLimitsKeeper(configurationManager, timeProvider);
         }
 
         [Fact]

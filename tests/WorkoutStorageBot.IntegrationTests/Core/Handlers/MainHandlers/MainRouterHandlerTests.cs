@@ -196,11 +196,13 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
             LogsRepository logsRepository = new LogsRepository(entityContext);
 
+            TimeProvider timeProvider = TimeProvider.System;
+
             CommonCH commonCH = new CommonCH();
-            WorkoutCH workoutCH = new WorkoutCH(entityContext);
+            WorkoutCH workoutCH = new WorkoutCH(entityContext, timeProvider);
             SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeperMock.Object, limitsKeeperMock.Object, userInformationRepository);
-            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager);
-            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object, limitsKeeperMock.Object);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager, timeProvider);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object, limitsKeeperMock.Object, timeProvider);
 
             MainRouterHandler mainRouterHandler = new MainRouterHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH);
 

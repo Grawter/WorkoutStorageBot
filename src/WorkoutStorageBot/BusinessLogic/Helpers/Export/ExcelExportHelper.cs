@@ -8,6 +8,7 @@ using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageModels.Entities.BusinessLogic;
 using Microsoft.EntityFrameworkCore;
 using WorkoutStorageBot.Consts;
+using WorkoutStorageBot.Core.Helpers;
 
 namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
 {
@@ -16,11 +17,12 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
         internal static async Task<RecyclableMemoryStream> GetExcelFile(List<DTOCycle> allUserCycles,
                                                                         IQueryable<ResultExercise> allUserResultsExercises,
                                                                         int monthFilterPeriod,
+                                                                        TimeZoneInfo timeZone,
                                                                         CancellationToken cancellationToken)
         {
             SetLicense();
 
-            DateTime filterDateTime = await CommonExportHelper.GetFilterDateTime(monthFilterPeriod, allUserResultsExercises, cancellationToken);
+            DateTime filterDateTime = await CommonExportHelper.GetFilterDateTime(monthFilterPeriod, allUserResultsExercises, timeZone, cancellationToken);
             IQueryable<ResultExercise> resultExercisesByFilterData = CommonExportHelper.GetResultExercisesByFilterDate(allUserResultsExercises, filterDateTime);
 
             var allFilteredEntities = await resultExercisesByFilterData.ToListAsync(cancellationToken);
@@ -54,7 +56,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                 int newCyclePointY = 0;
 
                 string informationAboutSelectedPeriod = filterDateTime > DateTime.MinValue
-                                ? $"Временной промежуток формирования данных {filterDateTime.ToString(CommonConsts.Common.DateFormat)} - {filterDateTime.AddMonths(monthFilterPeriod).ToString(CommonConsts.Common.DateFormat)}"
+                                ? $"Временной промежуток формирования данных {TimeHelper.FormatUtcAsUserLocalDateTime(filterDateTime, timeZone, CommonConsts.Common.DateFormat)} - {TimeHelper.FormatUtcAsUserLocalDateTime(filterDateTime.AddMonths(monthFilterPeriod), timeZone, CommonConsts.Common.DateFormat)}"
                                 : "Тренировки, зафиксированные за всё время";
 
                 // informationAboutSelectedPeriod
@@ -84,13 +86,16 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                             foreach (DTOResultExercise resultExercise in exercise.ResultsExercise)
                             {
                                 bool isNeedWriteDate = false;
-                                if (tempDate.Date != resultExercise.DateTime.Date)
+
+                                DateTime resultLocalDate = TimeHelper.ConvertUtcToUserLocalDateTime(resultExercise.DateTime, timeZone).Date;
+                                
+                                if (tempDate != resultLocalDate)
                                 {
-                                    tempDate = resultExercise.DateTime.Date;
+                                    tempDate = resultLocalDate;
                                     isNeedWriteDate = true;
                                 }
 
-                                SetResultExercise(++resultExerciseRowNumber, resultExercise, resultExercisePoint, cells, isNeedWriteDate);
+                                SetResultExercise(++resultExerciseRowNumber, resultExercise, resultLocalDate, resultExercisePoint, cells, isNeedWriteDate);
 
                                 // shift to next (row) resultExercisePoint
                                 resultExercisePoint.X = exercisePoint.X;
@@ -183,13 +188,13 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
             cells[resultTitlePoint.Y, resultTitlePoint.X].Value = "Свободный рез.";
         }
 
-        private static void SetResultExercise(int rowNumber, DTOResultExercise resultExercise, Point resultExercisePoint, ExcelRange cells, bool isNeedWriteDate = true)
+        private static void SetResultExercise(int rowNumber, DTOResultExercise resultExercise, DateTime resultLocalDate, Point resultExercisePoint, ExcelRange cells, bool isNeedWriteDate = true)
         {
             Color backgroundCellColor = GetColorForRow(rowNumber);
 
             SetStyle(cells[resultExercisePoint.Y, resultExercisePoint.X], needBorder: true, needBold: true, backgroundCellColor: Color.Yellow);
             if (isNeedWriteDate)
-                cells[resultExercisePoint.Y, resultExercisePoint.X].Value = resultExercise.DateTime.ToString(CommonConsts.Common.DateFormat);
+                cells[resultExercisePoint.Y, resultExercisePoint.X].Value = resultLocalDate.ToString(CommonConsts.Common.DateFormat);
 
             resultExercisePoint.X += 1;
             SetStyle(cells[resultExercisePoint.Y, resultExercisePoint.X], needBorder: true, backgroundCellColor: backgroundCellColor);

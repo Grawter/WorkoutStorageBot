@@ -11,5 +11,6 @@ namespace WorkoutStorageModels.Entities.BusinessLogic
         public List<Cycle> Cycles { get; set; } = new();
         public bool WhiteList { get; set; }
         public bool BlackList { get; set; }
+        public required string TimeZoneId { get; set; }
     }
 }

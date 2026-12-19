@@ -42,9 +42,9 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
             return CurrentDay;
         }
 
-        internal void SetCurrentDateTimeToExerciseTimer()
+        internal void SetStartDateTimeToExerciseTimer(DateTime utcNow)
         {
-            ExerciseTimer = DateTime.Now;
+            ExerciseTimer = utcNow;
         }
 
         private void SetCurrentDay(DTODay day)

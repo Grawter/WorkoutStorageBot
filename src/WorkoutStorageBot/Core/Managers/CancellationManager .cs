@@ -6,7 +6,8 @@
 
         internal CancellationToken CancellationToken => _cts.Token;
 
-        internal void Cancel() => _cts.Cancel();
+        internal void Cancel() 
+            => _cts.Cancel();
 
         internal void Dispose()
         {

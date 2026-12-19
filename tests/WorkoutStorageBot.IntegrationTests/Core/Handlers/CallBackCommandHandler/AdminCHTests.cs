@@ -87,7 +87,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             direction = 3;
 
-            adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager);
+            TimeProvider timeProvider = TimeProvider.System;
+
+            adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeperMock.Object, limitsKeeperMock.Object, configurationManager, timeProvider);
         }
 
         [Fact]
@@ -235,7 +237,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             if (withLogs)
                 InformationSet.Message.Should().Be(@"Последний лог:
 ======================
-[1] [Warning] [] [01.01.0001 00:00:00] [Null] [Abc]:
+[1] [Warning] [] [01.01.0001 03:00:00] [Null] [Abc]:
 TestLog
 ======================
 
@@ -277,12 +279,14 @@ TestLog
                         Message = "TestLog1", 
                         SourceContext = "Abc", 
                     }, TestContext.Current.CancellationToken);
+
                 await entityContext.Logs.AddAsync(new WorkoutStorageModels.Entities.Core.Logging.Log() 
                     { 
                         LogLevel = LogLevel.Critical.ToString(), 
                         Message = "TestLog2", 
                         SourceContext = "Abc", 
                     }, TestContext.Current.CancellationToken);
+
                 await entityContext.SaveChangesAsync(TestContext.Current.CancellationToken);
             }
 
@@ -298,10 +302,10 @@ TestLog
             if (withLogs)
                 InformationSet.Message.Should().Be(@"Последние ошибочные логи:
 ======================
-[1] [Error] [] [01.01.0001 00:00:00] [Null] [Abc]:
+[1] [Error] [] [01.01.0001 03:00:00] [Null] [Abc]:
 TestLog1
 ======================
-[2] [Critical] [] [01.01.0001 00:00:00] [Null] [Abc]:
+[2] [Critical] [] [01.01.0001 03:00:00] [Null] [Abc]:
 TestLog2
 
 ======================

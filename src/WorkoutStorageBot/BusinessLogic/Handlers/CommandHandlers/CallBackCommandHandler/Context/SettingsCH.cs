@@ -13,6 +13,7 @@ using WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic;
 using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
+using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.HandlerData.Command;
@@ -1050,9 +1051,12 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
             if (endLimitDateTime != null && endLimitDateTime.Value > DateTime.UtcNow)
             {
-                responseTextBuilder =
-                    new ResponseTextBuilder($"Следующее выполнение этой операции будет доступно {endLimitDateTime.Value.ToString(CommonConsts.Common.DateTimeFormatHoursFirst)})",
-                                            "Выберите интересующую настройку");
+                string userLocalDateTimeStr = TimeHelper.FormatUtcAsUserLocalDateTime(endLimitDateTime.Value,
+                                                                                      TimeHelper.GetTimeZoneInfo(currentUserContext.UserInformation.TimeZoneId), 
+                                                                                      CommonConsts.Common.DateTimeFormatHoursFirst);
+
+                responseTextBuilder = new ResponseTextBuilder($"Следующее выполнение этой операции будет доступно {userLocalDateTimeStr})",
+                                                               "Выберите интересующую настройку");
 
                 result = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
             }
@@ -1071,6 +1075,8 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
                 await LimitsKeeper.SetUserTimeLimit(userId, "Export", TimeSpan.FromHours(6), cancellationToken);
 
+                TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(currentUserContext.UserInformation.TimeZoneId);
+
                 RecyclableMemoryStream recyclableMemoryStream;
 
                 switch (fileExtenstion)
@@ -1078,13 +1084,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                     case ".xlsx":
                         recyclableMemoryStream = await ExcelExportHelper.GetExcelFile(currentUserContext.UserInformation.Cycles, 
                                                                                       resultsExercisesForExcel,
-                                                                                      monthFilterPeriod, 
+                                                                                      monthFilterPeriod,
+                                                                                      timeZone,
                                                                                       cancellationToken);
                     break;
                     case ".json":
                         recyclableMemoryStream = await JsonExportHelper.GetJSONFile(currentUserContext.UserInformation, 
                                                                                     resultsExercisesForExcel, 
-                                                                                    monthFilterPeriod, 
+                                                                                    monthFilterPeriod,
+                                                                                    timeZone,
                                                                                     cancellationToken);
                     break;
                     default:

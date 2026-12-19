@@ -64,7 +64,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             direction = 1;
 
-            workoutCH = new WorkoutCH(entityContext);
+            TimeProvider timeProvider = TimeProvider.System;
+
+            workoutCH = new WorkoutCH(entityContext, timeProvider);
         }
 
         [Fact]

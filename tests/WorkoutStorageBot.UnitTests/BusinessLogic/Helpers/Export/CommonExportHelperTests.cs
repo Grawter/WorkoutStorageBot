@@ -31,8 +31,10 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.Export
 
             IQueryable<ResultExercise> results = entityContext.ResultsExercises;
 
+            TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+
             // Act
-            DateTime filterDate = await CommonExportHelper.GetFilterDateTime(2, results, TestContext.Current.CancellationToken);
+            DateTime filterDate = await CommonExportHelper.GetFilterDateTime(2, results, timeZone, TestContext.Current.CancellationToken);
 
             // Assert
             filterDate.Should().Be(new DateTime(2020, 7, 1));

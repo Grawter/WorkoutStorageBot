@@ -28,12 +28,12 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             {
                 { "Admin", (x, y, z) => Task.FromResult(x.AdminCommand()) },
                 { "Logs", (x, y, z) => Task.FromResult(x.LogsCommand()) },
-                { "ShowLastLog", (x, y, z) => x.ShowLastLogCommand(z) },
-                { "ShowLastExceptionLogs", (x, y, z) => x.ShowLastExceptionLogsCommand(z) },
+                { "ShowLastLog", (x, y, z) => x.ShowLastLogCommand(y, z) },
+                { "ShowLastExceptionLogs", (x, y, z) => x.ShowLastExceptionLogsCommand(y, z) },
                 { "FindLogByID", (x, y, z) => Task.FromResult(x.FindLogByIDCommand(y, isEventID: false)) },
                 { "FindLogByEventID", (x, y, z) => Task.FromResult(x.FindLogByIDCommand(y, isEventID: true)) },
                 { "AdminUsers", (x, y, z) => Task.FromResult(x.AdminUsersCommand()) },
-                { "ShowCountActiveSessions", (x, y, z) => Task.FromResult(x.ShowCountActiveSessionsCommand()) },
+                { "ShowCountActiveSessions", (x, y, z) => Task.FromResult(x.ShowCountActiveSessionsCommand(y)) },
                 { "SendMessageToUser", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 1)) },
                 { "SendMessagesToActiveUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 2)) },
                 { "SendMessagesToAllUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 3)) },
@@ -51,12 +51,14 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
         private IContextKeeper ContextKeeper { get; }
         private ILimitsKeeper LimitsKeeper { get; }
         private ConfigurationManager ConfigurationManager { get; }
+        private TimeProvider TimeProvider { get; }
 
         public AdminCH(ILogger<AdminCH> logger, 
                        LogsRepository logsRepository,
                        IContextKeeper contextKeeper,
                        ILimitsKeeper LimitsKeeper,
-                       ConfigurationManager configurationManager
+                       ConfigurationManager configurationManager,
+                       TimeProvider timeProvider
                        ) 
             : base()
         {
@@ -65,6 +67,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             this.ContextKeeper = contextKeeper;
             this.LimitsKeeper = LimitsKeeper;
             this.ConfigurationManager = configurationManager;
+            this.TimeProvider = timeProvider;
         }
 
         protected override async Task<IInformationSet> GetInformationSet(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
@@ -110,8 +113,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private async Task<IInformationSet> ShowLastLogCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> ShowLastLogCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
+            TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(callBackCHTools.HandlerResult.CurrentUserContext.UserInformation.TimeZoneId);
+
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.AdminLogs, ButtonsSet.Admin);
 
@@ -121,7 +126,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                 responseTextBuilder = new ResponseTextBuilder("Логов не найдено", "Выберите интересующее действие с логами");
             else
             {
-                string logStr = LogFormatter.ConvertLogToStr(lastLog);
+                string logStr = LogFormatter.ConvertLogToStr(lastLog, timeZone);
 
                 responseTextBuilder = new ResponseTextBuilder("Последний лог:", logStr, "Выберите интересующее действие с логами");
             }
@@ -131,8 +136,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private async Task<IInformationSet> ShowLastExceptionLogsCommand(CancellationToken cancellationToken)
+        private async Task<IInformationSet> ShowLastExceptionLogsCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
+            TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(callBackCHTools.HandlerResult.CurrentUserContext.UserInformation.TimeZoneId);
+
             Log? lastErrorLog = await this.LogsRepository.GetLastLogs(LogLevel.Error.ToString(), 1).FirstOrDefaultAsync(cancellationToken);
             Log? lastCriticalLog = await this.LogsRepository.GetLastLogs(LogLevel.Critical.ToString(), 1).FirstOrDefaultAsync(cancellationToken);
 
@@ -147,7 +154,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                     if (isNotFirstStr)
                         sb.AppendLine("======================");
 
-                    string logStr = LogFormatter.ConvertLogToStr(exceptionLog, 1000);
+                    string logStr = LogFormatter.ConvertLogToStr(exceptionLog, timeZone, 1000);
 
                     sb.AppendLine(logStr);
 
@@ -196,12 +203,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ShowCountActiveSessionsCommand()
+        private IInformationSet ShowCountActiveSessionsCommand(CallBackCHTools callBackCHTools)
         {
+            TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(callBackCHTools.HandlerResult.CurrentUserContext.UserInformation.TimeZoneId);
+            
             int countActiveUserContexts = this.ContextKeeper.UserContextsCount;
 
-            ResponseTextBuilder responseTextBuilder = 
-                new ResponseTextBuilder(@$"[{DateTime.Now.ToString(CommonConsts.Common.DateTimeFormatHoursFirst)}]: {countActiveUserContexts.ToString().AddBold()}",
+            string userLocalDateTimeStr = TimeHelper.FormatUtcAsUserLocalDateTime(this.TimeProvider.GetUtcNow().UtcDateTime, timeZone, CommonConsts.Common.DateTimeFormatHoursFirst);
+
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder(@$"[{userLocalDateTimeStr}]: {countActiveUserContexts.ToString().AddBold()}",
                 "Выберите интересующее действие с пользователями");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);
 

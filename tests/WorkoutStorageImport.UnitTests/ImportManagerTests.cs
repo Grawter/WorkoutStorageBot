@@ -30,234 +30,234 @@ namespace WorkoutStorageImportUnitTests
             entityContext.Database.EnsureCreated();
 
             json = """
-                                {
+                    {
+      "Id": 1,
+      "Cycles": [
+        {
+          "Id": 1,
+          "Name": "Cycle1",
+          "Days": [
+            {
+              "Id": 1,
+              "Name": "Day11",
+              "Exercises": [
+                {
                   "Id": 1,
-                  "Cycles": [
+                  "Name": "Exercise111",
+                  "Mode": 0,
+                  "ResultsExercise": [
                     {
                       "Id": 1,
-                      "Name": "Cycle1",
-                      "Days": [
-                        {
-                          "Id": 1,
-                          "Name": "Day11",
-                          "Exercises": [
-                            {
-                              "Id": 1,
-                              "Name": "Exercise111",
-                              "Mode": 0,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 1,
-                                  "Count": 10,
-                                  "DateTime": "2024-01-15T00:00:00",
-                                  "ExerciseId": 1
-                                },
-                                {
-                                  "Id": 2,
-                                  "Count": 20,
-                                  "DateTime": "2024-01-15T00:00:00",
-                                  "ExerciseId": 1
-                                }
-                              ],
-                              "DayId": 1,
-                              "IsArchive": false
-                            },
-                            {
-                              "Id": 2,
-                              "Name": "Exercise112",
-                              "Mode": 0,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 3,
-                                  "Count": 30,
-                                  "DateTime": "2024-01-16T00:00:00",
-                                  "ExerciseId": 2
-                                },
-                                {
-                                  "Id": 4,
-                                  "Count": 40,
-                                  "DateTime": "2024-01-16T00:00:00",
-                                  "ExerciseId": 2
-                                }
-                              ],
-                              "DayId": 1,
-                              "IsArchive": false
-                            }
-                          ],
-                          "CycleId": 1,
-                          "IsArchive": false
-                        },
-                        {
-                          "Id": 2,
-                          "Name": "Day12",
-                          "Exercises": [
-                            {
-                              "Id": 3,
-                              "Name": "Exercise121",
-                              "Mode": 1,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 5,
-                                  "Count": 10,
-                                  "Weight": 20,
-                                  "DateTime": "2024-01-17T00:00:00",
-                                  "ExerciseId": 3
-                                },
-                                {
-                                  "Id": 6,
-                                  "Count": 20,
-                                  "Weight": 30,
-                                  "DateTime": "2024-01-17T00:00:00",
-                                  "ExerciseId": 3
-                                }
-                              ],
-                              "DayId": 2,
-                              "IsArchive": false
-                            },
-                            {
-                              "Id": 4,
-                              "Name": "Exercise122",
-                              "Mode": 1,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 7,
-                                  "Count": 30,
-                                  "Weight": 40,
-                                  "DateTime": "2024-01-18T00:00:00",
-                                  "ExerciseId": 4
-                                },
-                                {
-                                  "Id": 8,
-                                  "Count": 40,
-                                  "Weight": 50,
-                                  "DateTime": "2024-01-18T00:00:00",
-                                  "ExerciseId": 4
-                                }
-                              ],
-                              "DayId": 2,
-                              "IsArchive": false
-                            }
-                          ],
-                          "CycleId": 1,
-                          "IsArchive": false
-                        }
-                      ],
-                      "UserInformationId": 1,
-                      "IsActive": true,
-                      "IsArchive": false
+                      "Count": 10,
+                      "DateTime": "2024-01-15T00:00:00Z",
+                      "ExerciseId": 1
                     },
                     {
                       "Id": 2,
-                      "Name": "Cycle2",
-                      "Days": [
-                        {
-                          "Id": 3,
-                          "Name": "Day21",
-                          "Exercises": [
-                            {
-                              "Id": 5,
-                              "Name": "Exercise211",
-                              "Mode": 2,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 9,
-                                  "FreeResult": "Timer: 123",
-                                  "DateTime": "2024-01-19T00:00:00",
-                                  "ExerciseId": 5
-                                },
-                                {
-                                  "Id": 10,
-                                  "FreeResult": "Timer: 456",
-                                  "DateTime": "2024-01-19T00:00:00",
-                                  "ExerciseId": 5
-                                }
-                              ],
-                              "DayId": 3,
-                              "IsArchive": false
-                            },
-                            {
-                              "Id": 6,
-                              "Name": "Exercise212",
-                              "Mode": 2,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 11,
-                                  "FreeResult": "Timer: 789",
-                                  "DateTime": "2024-01-20T00:00:00",
-                                  "ExerciseId": 6
-                                },
-                                {
-                                  "Id": 12,
-                                  "FreeResult": "Timer: 101",
-                                  "DateTime": "2024-01-20T00:00:00",
-                                  "ExerciseId": 6
-                                }
-                              ],
-                              "DayId": 3,
-                              "IsArchive": false
-                            }
-                          ],
-                          "CycleId": 2,
-                          "IsArchive": false
-                        },
-                        {
-                          "Id": 4,
-                          "Name": "Day22",
-                          "Exercises": [
-                            {
-                              "Id": 7,
-                              "Name": "Exercise221",
-                              "Mode": 3,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 13,
-                                  "FreeResult": "SomeText1",
-                                  "DateTime": "2024-01-21T00:00:00",
-                                  "ExerciseId": 7
-                                },
-                                {
-                                  "Id": 14,
-                                  "FreeResult": "SomeText2",
-                                  "DateTime": "2024-01-21T00:00:00",
-                                  "ExerciseId": 7
-                                }
-                              ],
-                              "DayId": 4,
-                              "IsArchive": false
-                            },
-                            {
-                              "Id": 8,
-                              "Name": "Exercise222",
-                              "Mode": 3,
-                              "ResultsExercise": [
-                                {
-                                  "Id": 15,
-                                  "FreeResult": "SomeText3",
-                                  "DateTime": "2024-01-22T00:00:00",
-                                  "ExerciseId": 8
-                                },
-                                {
-                                  "Id": 16,
-                                  "FreeResult": "SomeText4",
-                                  "DateTime": "2024-01-22T00:00:00",
-                                  "ExerciseId": 8
-                                }
-                              ],
-                              "DayId": 4,
-                              "IsArchive": false
-                            }
-                          ],
-                          "CycleId": 2,
-                          "IsArchive": false
-                        }
-                      ],
-                      "UserInformationId": 1,
-                      "IsActive": false,
-                      "IsArchive": true
+                      "Count": 20,
+                      "DateTime": "2024-01-15T00:00:00Z",
+                      "ExerciseId": 1
                     }
-                  ]
+                  ],
+                  "DayId": 1,
+                  "IsArchive": false
+                },
+                {
+                  "Id": 2,
+                  "Name": "Exercise112",
+                  "Mode": 0,
+                  "ResultsExercise": [
+                    {
+                      "Id": 3,
+                      "Count": 30,
+                      "DateTime": "2024-01-16T00:00:00Z",
+                      "ExerciseId": 2
+                    },
+                    {
+                      "Id": 4,
+                      "Count": 40,
+                      "DateTime": "2024-01-16T00:00:00Z",
+                      "ExerciseId": 2
+                    }
+                  ],
+                  "DayId": 1,
+                  "IsArchive": false
                 }
-                """;
+              ],
+              "CycleId": 1,
+              "IsArchive": false
+            },
+            {
+              "Id": 2,
+              "Name": "Day12",
+              "Exercises": [
+                {
+                  "Id": 3,
+                  "Name": "Exercise121",
+                  "Mode": 1,
+                  "ResultsExercise": [
+                    {
+                      "Id": 5,
+                      "Count": 10,
+                      "Weight": 20,
+                      "DateTime": "2024-01-17T00:00:00Z",
+                      "ExerciseId": 3
+                    },
+                    {
+                      "Id": 6,
+                      "Count": 20,
+                      "Weight": 30,
+                      "DateTime": "2024-01-17T00:00:00Z",
+                      "ExerciseId": 3
+                    }
+                  ],
+                  "DayId": 2,
+                  "IsArchive": false
+                },
+                {
+                  "Id": 4,
+                  "Name": "Exercise122",
+                  "Mode": 1,
+                  "ResultsExercise": [
+                    {
+                      "Id": 7,
+                      "Count": 30,
+                      "Weight": 40,
+                      "DateTime": "2024-01-18T00:00:00Z",
+                      "ExerciseId": 4
+                    },
+                    {
+                      "Id": 8,
+                      "Count": 40,
+                      "Weight": 50,
+                      "DateTime": "2024-01-18T00:00:00Z",
+                      "ExerciseId": 4
+                    }
+                  ],
+                  "DayId": 2,
+                  "IsArchive": false
+                }
+              ],
+              "CycleId": 1,
+              "IsArchive": false
+            }
+          ],
+          "UserInformationId": 1,
+          "IsActive": true,
+          "IsArchive": false
+        },
+        {
+          "Id": 2,
+          "Name": "Cycle2",
+          "Days": [
+            {
+              "Id": 3,
+              "Name": "Day21",
+              "Exercises": [
+                {
+                  "Id": 5,
+                  "Name": "Exercise211",
+                  "Mode": 2,
+                  "ResultsExercise": [
+                    {
+                      "Id": 9,
+                      "FreeResult": "Timer: 123",
+                      "DateTime": "2024-01-19T00:00:00Z",
+                      "ExerciseId": 5
+                    },
+                    {
+                      "Id": 10,
+                      "FreeResult": "Timer: 456",
+                      "DateTime": "2024-01-19T00:00:00Z",
+                      "ExerciseId": 5
+                    }
+                  ],
+                  "DayId": 3,
+                  "IsArchive": false
+                },
+                {
+                  "Id": 6,
+                  "Name": "Exercise212",
+                  "Mode": 2,
+                  "ResultsExercise": [
+                    {
+                      "Id": 11,
+                      "FreeResult": "Timer: 789",
+                      "DateTime": "2024-01-20T00:00:00Z",
+                      "ExerciseId": 6
+                    },
+                    {
+                      "Id": 12,
+                      "FreeResult": "Timer: 101",
+                      "DateTime": "2024-01-20T00:00:00Z",
+                      "ExerciseId": 6
+                    }
+                  ],
+                  "DayId": 3,
+                  "IsArchive": false
+                }
+              ],
+              "CycleId": 2,
+              "IsArchive": false
+            },
+            {
+              "Id": 4,
+              "Name": "Day22",
+              "Exercises": [
+                {
+                  "Id": 7,
+                  "Name": "Exercise221",
+                  "Mode": 3,
+                  "ResultsExercise": [
+                    {
+                      "Id": 13,
+                      "FreeResult": "SomeText1",
+                      "DateTime": "2024-01-21T00:00:00Z",
+                      "ExerciseId": 7
+                    },
+                    {
+                      "Id": 14,
+                      "FreeResult": "SomeText2",
+                      "DateTime": "2024-01-21T00:00:00Z",
+                      "ExerciseId": 7
+                    }
+                  ],
+                  "DayId": 4,
+                  "IsArchive": false
+                },
+                {
+                  "Id": 8,
+                  "Name": "Exercise222",
+                  "Mode": 3,
+                  "ResultsExercise": [
+                    {
+                      "Id": 15,
+                      "FreeResult": "SomeText3",
+                      "DateTime": "2024-01-22T00:00:00Z",
+                      "ExerciseId": 8
+                    },
+                    {
+                      "Id": 16,
+                      "FreeResult": "SomeText4",
+                      "DateTime": "2024-01-22T00:00:00Z",
+                      "ExerciseId": 8
+                    }
+                  ],
+                  "DayId": 4,
+                  "IsArchive": false
+                }
+              ],
+              "CycleId": 2,
+              "IsArchive": false
+            }
+          ],
+          "UserInformationId": 1,
+          "IsActive": false,
+          "IsArchive": true
+        }
+      ]
+    }
+    """;
         }
 
         [Fact]
@@ -268,7 +268,8 @@ namespace WorkoutStorageImportUnitTests
             { 
                 Id = 1,
                 FirstName = "TestUser",
-                Username = "@TestUser"
+                Username = "@TestUser",
+                TimeZoneId = "Europe/Moscow"
             };
 
             await entityContext.UsersInformation.AddAsync(userInformation, TestContext.Current.CancellationToken);
@@ -306,7 +307,8 @@ namespace WorkoutStorageImportUnitTests
             {
                 Id = 1,
                 FirstName = "TestUser",
-                Username = "@TestUser"
+                Username = "@TestUser",
+                TimeZoneId = "Europe/Moscow"
             };
 
             await entityContext.UsersInformation.AddAsync(userInformation, TestContext.Current.CancellationToken);
@@ -350,7 +352,8 @@ namespace WorkoutStorageImportUnitTests
             {
                 Id = 1,
                 FirstName = "TestUser",
-                Username = "@TestUser"
+                Username = "@TestUser",
+                TimeZoneId = "Europe/Moscow"
             };
 
             await entityContext.UsersInformation.AddAsync(userInformation, TestContext.Current.CancellationToken);

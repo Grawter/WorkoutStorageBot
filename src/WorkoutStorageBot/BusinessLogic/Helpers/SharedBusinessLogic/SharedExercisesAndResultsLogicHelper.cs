@@ -6,6 +6,7 @@ using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
+using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
@@ -75,7 +76,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             return (exercises, null);
         }
 
-        internal static (List<DTOResultExercise> ResultsExercise, string? Error) GetResultsExerciseFromText(string text, ExercisesMods currentExerciseMode)
+        internal static (List<DTOResultExercise> ResultsExercise, string? Error) GetResultsExerciseFromText(string text, ExercisesMods currentExerciseMode, TimeProvider timeProvider)
         {
             if (string.IsNullOrWhiteSpace(text))
                 return (new List<DTOResultExercise>(), "Не удалось начать парсинг строки для создания результатов упражнений, т.к. получена пустая строка");
@@ -93,7 +94,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
 
             if (currentExerciseMode == ExercisesMods.FreeResult)
             {
-                (DTOResultExercise ResultExercise, string? Error) result = GetResultExerciseFromText(text.Trim(), currentExerciseMode);
+                (DTOResultExercise ResultExercise, string? Error) result = GetResultExerciseFromText(text.Trim(), currentExerciseMode, timeProvider);
 
                 if (string.IsNullOrWhiteSpace(result.Error))
                     results.Add(result.ResultExercise);
@@ -102,7 +103,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             {
                 foreach (string resultExerciseStr in text.Split(separator, stringSplitOptions))
                 {
-                    (DTOResultExercise ResultExercise, string? Error) result = GetResultExerciseFromText(resultExerciseStr.Trim(), currentExerciseMode);
+                    (DTOResultExercise ResultExercise, string? Error) result = GetResultExerciseFromText(resultExerciseStr.Trim(), currentExerciseMode, timeProvider);
 
                     if (!string.IsNullOrWhiteSpace(result.Error))
                         return (new List<DTOResultExercise>(), result.Error);
@@ -114,7 +115,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             return (results, null);
         }
 
-        private static (DTOResultExercise ResultExercise, string? Error) GetResultExerciseFromText(string resultExerciseStr, ExercisesMods currentExerciseMode)
+        private static (DTOResultExercise ResultExercise, string? Error) GetResultExerciseFromText(string resultExerciseStr, ExercisesMods currentExerciseMode, TimeProvider timeProvider)
         {
             string currentType = currentExerciseMode.ToString().AddQuotes();
 
@@ -128,7 +129,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
                         return (DTOResultExercise, "Указанное количество повторений не является цифрой");
 
                     DTOResultExercise.Count = singleCount;
-                    DTOResultExercise.DateTime = DateTime.Now;
+                    DTOResultExercise.DateTime = timeProvider.GetUtcNow().UtcDateTime;
 
                     return (DTOResultExercise, null);
 
@@ -157,14 +158,14 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
 
                     DTOResultExercise.Weight = weight;
                     DTOResultExercise.Count = count;
-                    DTOResultExercise.DateTime = DateTime.Now;
+                    DTOResultExercise.DateTime = timeProvider.GetUtcNow().UtcDateTime;
 
                     return (DTOResultExercise, null);
 
                 case ExercisesMods.FreeResult:
 
                     DTOResultExercise.FreeResult = resultExerciseStr;
-                    DTOResultExercise.DateTime = DateTime.Now;
+                    DTOResultExercise.DateTime = timeProvider.GetUtcNow().UtcDateTime;
 
                     return (DTOResultExercise, null);
 
@@ -181,13 +182,17 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
         {
             IInformationSet informationSet;
 
+            TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(userContext.UserInformation.TimeZoneId);
+
+            (DateTime StartUtc, DateTime EndUtcExclusive) dayRange = TimeHelper.GetUserDayUtcRange(finderDate, timeZone);
+
             List<int> exercisesIDs = GetNotArchivingExercisesIDs(userContext, isNeedFindByCurrentDay);
 
-            IEnumerable<ResultExercise> resultsLastTraining = await GetGetResultsExerciseByDate(db, finderDate, exercisesIDs, cancellationToken);
-
+            IEnumerable<ResultExercise> resultsLastTraining = await GetGetResultsExerciseByDate(db, dayRange.StartUtc, dayRange.EndUtcExclusive, exercisesIDs, cancellationToken);
+            
             if (!resultsLastTraining.HasItemsInCollection())
             {
-                informationSet = await GetInformationSetWithClosestByDateTrainings(db, finderDate, exercisesIDs, isNeedFindByCurrentDay, cancellationToken);
+                informationSet = await GetInformationSetWithClosestByDateTrainings(db, dayRange.StartUtc, dayRange.EndUtcExclusive, exercisesIDs, isNeedFindByCurrentDay, timeZone, cancellationToken);
 
                 return informationSet;
             }
@@ -217,19 +222,25 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
                                                                                            bool isNeedFindByCurrentDay,
                                                                                            CancellationToken cancellationToken)
         {
+            TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(userContext.UserInformation.TimeZoneId);
+
+            (DateTime StartUtc, DateTime EndUtcExclusive) dayRange = TimeHelper.GetUserDayUtcRange(finderDate, timeZone);
+
             List<int> exercisesIDs = GetNotArchivingExercisesIDs(userContext, isNeedFindByCurrentDay);
 
-            return await GetGetResultsExerciseByDate(db, finderDate, exercisesIDs, cancellationToken);
+            return await GetGetResultsExerciseByDate(db, dayRange.StartUtc, dayRange.EndUtcExclusive, exercisesIDs, cancellationToken);
         }
 
         private static async Task<IEnumerable<ResultExercise>> GetGetResultsExerciseByDate(EntityContext db,
-                                                                                           DateTime finderDate,
+                                                                                           DateTime startUtc,
+                                                                                           DateTime endUtcExclusive,
                                                                                            List<int> exercisesIDs,
                                                                                            CancellationToken cancellationToken)
         {
             IEnumerable<ResultExercise> resultsLastTraining = await db.ResultsExercises.AsNoTracking()
-                                                                                       .Where(re => exercisesIDs.Contains(re.ExerciseId)
-                                                                                                && re.DateTime.Date == finderDate)
+                                                                                       .Where(re => exercisesIDs.Contains(re.ExerciseId) &&
+                                                                                                re.DateTime >= startUtc &&
+                                                                                                re.DateTime < endUtcExclusive)
                                                                                        .Include(e => e.Exercise)
                                                                                        .ToListAsync(cancellationToken);
 
@@ -237,15 +248,19 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
         }
 
         private static async Task<IInformationSet> GetInformationSetWithClosestByDateTrainings(EntityContext db,
-                                                                                               DateTime finderDate,
+                                                                                               DateTime startUtc,
+                                                                                               DateTime endUtcExclusive,
                                                                                                List<int> exercisesIDs,
                                                                                                bool isNeedFindByCurrentDay,
+                                                                                               TimeZoneInfo timeZone,
                                                                                                CancellationToken cancellationToken)
         {
+            DateTime finderLocalDate = TimeHelper.ConvertUtcToUserLocalDateTime(startUtc, timeZone).Date;
+
             ResultExercise? resultLessThanFinderDate = await db.ResultsExercises.AsNoTracking()
                                                                                 .Where(re =>
-                                                                                        exercisesIDs.Contains(re.ExerciseId)
-                                                                                        && re.DateTime.Date < finderDate)
+                                                                                        exercisesIDs.Contains(re.ExerciseId) &&
+                                                                                        re.DateTime.Date < startUtc)
                                                                                 .OrderByDescending(re => re.DateTime)
                                                                                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -254,7 +269,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             ResultExercise? resultDateGreaterThanFinderDate = await db.ResultsExercises.AsNoTracking()
                                                                                        .Where(re =>
                                                                                                exercisesIDs.Contains(re.ExerciseId) &&
-                                                                                               re.DateTime.Date > finderDate)
+                                                                                               re.DateTime.Date > endUtcExclusive)
                                                                                        .OrderBy(re => re.DateTime)
                                                                                        .FirstOrDefaultAsync(cancellationToken);
 
@@ -266,13 +281,13 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
 
             if (trainingDateLessThanFinderDate > DateTime.MinValue)
             {
-                additionalParameters.Add(nameof(trainingDateLessThanFinderDate), trainingDateLessThanFinderDate.ToString(CommonConsts.Common.DateFormat));
+                additionalParameters.Add(nameof(trainingDateLessThanFinderDate), TimeHelper.FormatUtcAsUserLocalDateTime(trainingDateLessThanFinderDate, timeZone, CommonConsts.Common.DateFormat));
                 hasClosestByDateTrainings = true;
             }
 
             if (trainingDateGreaterThanFinderDate > DateTime.MinValue)
             {
-                additionalParameters.Add(nameof(trainingDateGreaterThanFinderDate), trainingDateGreaterThanFinderDate.ToString(CommonConsts.Common.DateFormat));
+                additionalParameters.Add(nameof(trainingDateGreaterThanFinderDate), TimeHelper.FormatUtcAsUserLocalDateTime(trainingDateGreaterThanFinderDate, timeZone, CommonConsts.Common.DateFormat));
                 hasClosestByDateTrainings = true;
             }
 
@@ -280,7 +295,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
                     ? CommonConsts.DomainsAndEntities.Exercise
                     : CommonConsts.DomainsAndEntities.Day);
 
-            ResponseTextBuilder responseConverter = new ResponseTextBuilder($"Не удалось найти тренировки с датой '{finderDate.ToString(CommonConsts.Common.DateFormat)}'",
+            ResponseTextBuilder responseConverter = new ResponseTextBuilder($"Не удалось найти тренировки с датой '{finderLocalDate.ToString(CommonConsts.Common.DateFormat)}'",
                     hasClosestByDateTrainings
                     ? "Найдены ближайшие тренировки к искомой дате:"
                     : "Не удалось найти ближайших тренировок к искомой дате");
@@ -345,7 +360,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             return sb.ToString().Trim();
         }
 
-        internal static string GetInformationAboutLastDay(IEnumerable<ResultExercise>? resultsExercises)
+        internal static string GetInformationAboutLastDay(IEnumerable<ResultExercise>? resultsExercises, TimeZoneInfo timeZone)
         {
             if (!resultsExercises.HasItemsInCollection())
                 return "Нет информации для данного дня";
@@ -360,7 +375,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             {
                 ResultExercise firstResultExercise = groupResultExercise.First();
 
-                string tempDateStr = firstResultExercise.DateTime.ToString(CommonConsts.Common.DateFormat).AddBoldAndQuotes();
+                string tempDateStr = TimeHelper.FormatUtcAsUserLocalDateTime(firstResultExercise.DateTime, timeZone, CommonConsts.Common.DateFormat).AddBoldAndQuotes();
 
                 if (dateStr != tempDateStr)
                 {

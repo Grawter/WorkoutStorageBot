@@ -56,13 +56,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
         private IBotResponseSender BotResponseSender { get; }
         private IContextKeeper ContextKeeper { get; }
         private ILimitsKeeper LimitsKeeper { get; }
+        private TimeProvider TimeProvider { get; }
 
         public TextMessageCH(EntityContext entityContext,
                              LogsRepository logsRepository,
                              UserInformationRepository userInformationRepository,
                              IBotResponseSender botResponseSender,
                              IContextKeeper contextKeeper,
-                             ILimitsKeeper limitsKeeper
+                             ILimitsKeeper limitsKeeper,
+                             TimeProvider timeProvider
                              ) 
             : base()
         {
@@ -72,6 +74,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             this.BotResponseSender = botResponseSender;
             this.ContextKeeper = contextKeeper;
             this.LimitsKeeper = limitsKeeper;
+            this.TimeProvider = timeProvider;
         }
 
         protected override async Task<IInformationSet> GetInformationSet(CommandHandlerTools commandHandlerTools, CancellationToken cancellationToken)
@@ -338,7 +341,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             ResponseTextBuilder responseTextBuilder;
             (ButtonsSet, ButtonsSet) buttonsSets;
 
-            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(messageTextBuilder.Build(), currentExercise.Mode);
+            (List<DTOResultExercise> ResultsExercise, string? Error) result = SharedExercisesAndResultsLogicHelper.GetResultsExerciseFromText(messageTextBuilder.Build(), currentExercise.Mode, this.TimeProvider);
 
             if (string.IsNullOrWhiteSpace(result.Error))
             {
@@ -522,7 +525,9 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             string finderDate = messageTextBuilder.RemoveCompletely(10).Build();
 
-            if (!DateTime.TryParseExact(finderDate, CommonConsts.Exercise.ValidDateFormats, null, System.Globalization.DateTimeStyles.None, out DateTime dateTime))
+            DateTime currentUserDateTime = TimeHelper.GetCurrentUserLocalDateTime(this.TimeProvider, TimeHelper.GetTimeZoneInfo(currentUserContext.UserInformation.TimeZoneId));
+
+            if (!TimeHelper.TryParseUserDate(finderDate, currentUserDateTime, out DateTime dateTime))
             {
                 ResponseTextBuilder responseConverter = new ResponseTextBuilder(
                     $"Не удалось получить дату из сообщения '{finderDate}', для корректного поиска придерживайтесь допустимого формата",
@@ -591,7 +596,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return informationSet;
             }
 
-            string logStr = LogFormatter.ConvertLogToStr(log);
+            string logStr = LogFormatter.ConvertLogToStr(log, TimeHelper.GetTimeZoneInfo(currentUserContext.UserInformation.TimeZoneId));
 
             responseTextBuilder = new ResponseTextBuilder("Найденный лог:", logStr, "Выберите интересующее действие");
 

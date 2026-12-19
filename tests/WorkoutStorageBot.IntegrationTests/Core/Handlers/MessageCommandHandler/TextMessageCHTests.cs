@@ -81,7 +81,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 },
             };
 
-            textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object, limitsKeeperMock.Object);
+            TimeProvider timeProvider = TimeProvider.System;
+
+            textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeperMock.Object, limitsKeeperMock.Object, timeProvider);
         }
 
         [Theory]
@@ -1384,7 +1386,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 {
                     informationSet.Message.Should().Be(@$"Найденный лог:
 ======================
-[1] [Information] [1] [01.01.0001 00:00:00] [Null] [Tests]:
+[1] [Information] [1] [01.01.0001 03:00:00] [Null] [Tests]:
 12
 ======================
 
@@ -1395,7 +1397,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 {
                     informationSet.Message.Should().Be(@$"Найденный лог:
 ======================
-[1] [Information] [] [01.01.0001 00:00:00] [Null] [Tests]:
+[1] [Information] [] [01.01.0001 03:00:00] [Null] [Tests]:
 123
 ======================
 
@@ -1509,7 +1511,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             if (isNeedFromDB)
             {
-                UserInformation newUserInformation = new UserInformation() { FirstName = "NewUserInfo", Username = "@NewUserInfo" };
+                UserInformation newUserInformation = new UserInformation() { FirstName = "NewUserInfo", Username = "@NewUserInfo", TimeZoneId = "Europe/Moscow" };
                 await entityContext.UsersInformation.AddAsync(newUserInformation, TestContext.Current.CancellationToken);
                 await entityContext.SaveChangesAsync(TestContext.Current.CancellationToken);
             }

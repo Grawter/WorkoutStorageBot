@@ -29,9 +29,10 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
         internal static async Task<RecyclableMemoryStream> GetJSONFile(DTOUserInformation DTOUserInformation,
                                                                        IQueryable<ResultExercise> allUserResultsExercises,
                                                                        int monthFilterPeriod,
+                                                                       TimeZoneInfo timeZone,
                                                                        CancellationToken cancellationToken)
         {
-            await UnionExercisesAndResultsAsync(DTOUserInformation.Cycles, allUserResultsExercises, monthFilterPeriod, cancellationToken);
+            await UnionExercisesAndResultsAsync(DTOUserInformation.Cycles, allUserResultsExercises, monthFilterPeriod, timeZone, cancellationToken);
 
             JsonNode rootNode = GetFinalRootNode(DTOUserInformation);
 
@@ -42,12 +43,16 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
             return recyclableMemoryStream;
         }
 
-        private static async Task UnionExercisesAndResultsAsync(List<DTOCycle> allUserCycles, IQueryable<ResultExercise> allUserResultsExercises, int monthFilterPeriod, CancellationToken cancellationToken)
+        private static async Task UnionExercisesAndResultsAsync(List<DTOCycle> allUserCycles,
+                                                                IQueryable<ResultExercise> allUserResultsExercises,
+                                                                int monthFilterPeriod,
+                                                                TimeZoneInfo timeZone,
+                                                                CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(allUserCycles);
             ArgumentNullException.ThrowIfNull(allUserResultsExercises);
 
-            DateTime filterDateTime = await CommonExportHelper.GetFilterDateTime(monthFilterPeriod, allUserResultsExercises, cancellationToken);
+            DateTime filterDateTime = await CommonExportHelper.GetFilterDateTime(monthFilterPeriod, allUserResultsExercises, timeZone, cancellationToken);
             IQueryable<ResultExercise> resultExercisesByFilterData = CommonExportHelper.GetResultExercisesByFilterDate(allUserResultsExercises, filterDateTime);
 
             var allFilteredEntities = await resultExercisesByFilterData.ToListAsync(cancellationToken);

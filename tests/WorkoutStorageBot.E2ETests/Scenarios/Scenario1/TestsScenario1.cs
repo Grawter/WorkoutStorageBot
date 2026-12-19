@@ -128,16 +128,18 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
             AccessChecker accessChecker = new AccessChecker(configurationManager);
 
-            limitsKeeper = new DictionaryLimitsKeeper(configurationManager);
+            TimeProvider timeProvider = TimeProvider.System;
+
+            limitsKeeper = new DictionaryLimitsKeeper(configurationManager, timeProvider);
 
             UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
             LogsRepository logsRepository = new LogsRepository(entityContext);
 
             CommonCH commonCH = new CommonCH();
-            WorkoutCH workoutCH = new WorkoutCH(entityContext);
+            WorkoutCH workoutCH = new WorkoutCH(entityContext, timeProvider);
             SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, limitsKeeper, userInformationRepository);
-            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager);
-            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper, limitsKeeper);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager, timeProvider);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper, limitsKeeper, timeProvider);
 
             handlers = new List<UpdateHandler>()
             {

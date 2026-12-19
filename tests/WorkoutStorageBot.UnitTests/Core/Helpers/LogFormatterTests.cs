@@ -7,6 +7,8 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
 {
     public class LogFormatterTests
     {
+        private readonly TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+
         [Fact]
         public void ConvertLogToStr_FullDataWithoutTruncation_ShouldReturnFormattedString()
         {
@@ -30,10 +32,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 100;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [{telegramId}] [UserService]:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{telegramId}] [UserService]:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -59,10 +63,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 50;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [Null] [UserService]:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [Null] [UserService]:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -89,10 +95,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 50;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [Null] [UserService]:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [Null] [UserService]:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -118,10 +126,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 10;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [Null] [UserService]:{Environment.NewLine}This is a ...";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [Null] [UserService]:{Environment.NewLine}This is a ...");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -147,10 +157,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 20;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [Null] [UserService]:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [Null] [UserService]:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -178,10 +190,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 0;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [{telegramId}] [UserService]:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{telegramId}] [UserService]:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -208,10 +222,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 0;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [{telegramId}] [UserService]:{Environment.NewLine}{new string('C', CommonConsts.Log.ShowLimit)}...";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{telegramId}] [UserService]:{Environment.NewLine}{new string('C', CommonConsts.Log.ShowLimit)}...");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -239,10 +255,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 50;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [{telegramId}] [NoDotsContext]:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [{telegramId}] [NoDotsContext]:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         [Fact]
@@ -269,10 +287,12 @@ namespace WorkoutStorageBot.UnitTests.Core.Helpers
             int maxLength = 50;
 
             // Act
-            string result = LogFormatter.ConvertLogToStr(log, maxLength);
+            string result = LogFormatter.ConvertLogToStr(log, timeZone, maxLength);
+            string expectedDateTime = TimeHelper.FormatUtcAsUserLocalDateTime(dateTime, timeZone, CommonConsts.Common.DateTimeFormatDateFirst);
+            string expectedResult = $"[{id}] [{level}] [{eventId}] [{expectedDateTime}] [Null] []:{Environment.NewLine}{message}";
 
             // Assert
-            result.Should().Be($"[{id}] [{level}] [{eventId}] [{dateTime.ToString(CommonConsts.Common.DateTimeFormatDateFirst)}] [Null] []:{Environment.NewLine}{message}");
+            result.Should().Be(expectedResult);
         }
 
         private Log CreateLog(int id,

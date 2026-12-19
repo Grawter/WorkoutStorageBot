@@ -11,5 +11,6 @@ namespace WorkoutStorageBot.Model.DTO.BusinessLogic
         public List<DTOCycle> Cycles { get; set; } = new();
         public bool WhiteList { get; set; }
         public bool BlackList { get; set; }
+        public required string TimeZoneId { get; set; }
     }
 }

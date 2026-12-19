@@ -26,8 +26,10 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.Export
 
             IQueryable<ResultExercise> results = await GetResultExercises(entityContext);
 
+            TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+
             // Act
-            RecyclableMemoryStream resultStream = await JsonExportHelper.GetJSONFile(testUserInformation.ToDTOUserInformation(), results, 0, TestContext.Current.CancellationToken);
+            RecyclableMemoryStream resultStream = await JsonExportHelper.GetJSONFile(testUserInformation.ToDTOUserInformation(), results, 0, timeZone, TestContext.Current.CancellationToken);
 
             //Assert
             JsonDocument jsonDocument = JsonDocument.Parse(resultStream);
@@ -65,8 +67,10 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.Export
 
             string example = GetJsonCompletedExample();
 
+            TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+
             // Act
-            RecyclableMemoryStream resultStream = await JsonExportHelper.GetJSONFile(testUserInformation.ToDTOUserInformation(), results, 0, TestContext.Current.CancellationToken);
+            RecyclableMemoryStream resultStream = await JsonExportHelper.GetJSONFile(testUserInformation.ToDTOUserInformation(), results, 0, timeZone, TestContext.Current.CancellationToken);
 
             //Assert
             JsonDocument jsonDocument = JsonDocument.Parse(resultStream);
@@ -289,7 +293,8 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.Export
       ""IsActive"": false,
       ""IsArchive"": false
     }
-  ]
+  ],
+  ""TimeZoneId"": ""Europe/Moscow""
 }";
 
             return example;

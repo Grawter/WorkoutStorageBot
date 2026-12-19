@@ -6,6 +6,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
     internal sealed class DictionaryLimitsKeeper : ILimitsKeeper
     {
         private readonly ConfigurationManager configurationManager;
+        private readonly TimeProvider timeProvider;
 
         internal bool IsNeedLimits
         {
@@ -14,9 +15,10 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
         }
         bool ILimitsKeeper.IsNeedLimits { get => IsNeedLimits; set => IsNeedLimits = value; }
 
-        public DictionaryLimitsKeeper(ConfigurationManager configurationManager)
+        public DictionaryLimitsKeeper(ConfigurationManager configurationManager, TimeProvider timeProvider)
         {
             this.configurationManager = configurationManager;
+            this.timeProvider = timeProvider;
         }
 
         private readonly ConcurrentDictionary<(long UserId, string LimitName), DateTime> limits = new();
@@ -52,7 +54,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             if (!IsTimeLimitsEnabledForUser(userId))
                 return Task.FromResult(false);
 
-            DateTime currentDateTime = DateTime.UtcNow;
+            DateTime currentDateTime = this.timeProvider.GetUtcNow().UtcDateTime;
 
             foreach (KeyValuePair<(long UserId, string LimitName), DateTime> limit in limits)
             {
@@ -93,7 +95,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             if (!limits.TryGetValue(key, out DateTime endLimitDateTime))
                 return Task.FromResult<DateTime?>(null);
 
-            if (endLimitDateTime <= DateTime.UtcNow)
+            if (endLimitDateTime <= this.timeProvider.GetUtcNow().UtcDateTime)
             {
                 ((ICollection<KeyValuePair<(long UserId, string LimitName), DateTime>>)limits)
                     .Remove(new KeyValuePair<(long UserId, string LimitName), DateTime>(key, endLimitDateTime));
@@ -115,7 +117,7 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper
             if (!IsTimeLimitsEnabledForUser(userId))
                 return Task.CompletedTask;
 
-            limits[(userId, limitName)] = DateTime.UtcNow.Add(duration);
+            limits[(userId, limitName)] = this.timeProvider.GetUtcNow().UtcDateTime.Add(duration);
 
             return Task.CompletedTask;
         }

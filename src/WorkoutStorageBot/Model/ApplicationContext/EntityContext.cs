@@ -1,4 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using WorkoutStorageModels.Entities.BusinessLogic;
 using WorkoutStorageModels.Entities.Core.Logging;
 using WorkoutStorageModels.Entities.Import;
@@ -17,5 +19,28 @@ namespace WorkoutStorageBot.Model.AppContext
 
         public EntityContext(DbContextOptions<EntityContext> options) : base(options)
         { }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            // SQLite не хранит Kind у DateTime: при чтении всегда приходит DateTimeKind.Unspecified.
+            // В БД хранится только UTC. Конвертер помечает прочитанные даты как Kind=Utc.
+            if (Database.IsSqlite())
+            {
+                ValueConverter<DateTime, DateTime> utcConverter = new(
+                    convertToProviderExpression: value => value, // на запись Kind не меняем; обеспечивает код через TimeProvider
+                    convertFromProviderExpression: value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
+
+                foreach (IMutableEntityType entityType in modelBuilder.Model.GetEntityTypes())
+                {
+                    foreach (IMutableProperty property in entityType.GetProperties())
+                    {
+                        if (property.ClrType == typeof(DateTime))
+                            property.SetValueConverter(utcConverter);
+                    }
+                }
+            }
+        }
     }
 }

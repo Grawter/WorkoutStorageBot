@@ -80,7 +80,6 @@ namespace WorkoutStorageImport
 
                     Console.WriteLine("Получена пустая строка");
                 }
-                    
             }
         }
 

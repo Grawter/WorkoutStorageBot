@@ -111,30 +111,16 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
         }
 
         [Fact]
-        public void SetCurrentDateTimeToExerciseTimer_ShouldExerciseTimerHasValue()
+        public void SetStartDateTimeToExerciseTimer_ShouldExerciseTimerHasValue()
         {
             // Arrange
             DataManager dataManager = new DataManager();
 
             // Act
-            dataManager.SetCurrentDateTimeToExerciseTimer();
+            dataManager.SetStartDateTimeToExerciseTimer(DateTime.UtcNow);
 
             // Assert
             dataManager.ExerciseTimer.Should().NotBe(DateTime.MinValue);
-        }
-
-        [Fact]
-        public void ResetExerciseTimer_ShouldExerciseTimerHasntValue()
-        {
-            // Arrange
-            DataManager dataManager = new DataManager();
-            dataManager.SetCurrentDateTimeToExerciseTimer();
-
-            // Act
-            dataManager.ResetExerciseTimer();
-
-            // Assert
-            dataManager.ExerciseTimer.Should().Be(DateTime.MinValue);
         }
 
         [Fact]
@@ -142,7 +128,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
         {
             // Arrange
             DataManager dataManager = new DataManager();
-            dataManager.SetCurrentDateTimeToExerciseTimer();
+            dataManager.SetStartDateTimeToExerciseTimer(DateTime.UtcNow);
 
             // Act
             dataManager.ResetExerciseTimer();
@@ -446,7 +432,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
             dataManager.TryAddTempExercises(DTOModelBuilder.DTOTestExercises, out _);
             dataManager.AddTempResultsExercise(DTOModelBuilder.DTOTestResultExercises);
 
-            dataManager.SetCurrentDateTimeToExerciseTimer();
+            dataManager.SetStartDateTimeToExerciseTimer(DateTime.UtcNow);
 
             // Act
             dataManager.ResetAll();
@@ -555,7 +541,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
             dataManager.TryAddTempExercises(DTOModelBuilder.DTOTestExercises, out _);
             dataManager.AddTempResultsExercise(DTOModelBuilder.DTOTestResultExercises);
 
-            dataManager.SetCurrentDateTimeToExerciseTimer();
+            dataManager.SetStartDateTimeToExerciseTimer(DateTime.UtcNow);
 
 
             DTOCycle currentCycle = DTOModelBuilder.DTOTestCycle;
@@ -609,7 +595,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
             dataManager.TryAddTempExercises(DTOModelBuilder.DTOTestExercises, out _);
             dataManager.AddTempResultsExercise(DTOModelBuilder.DTOTestResultExercises);
 
-            dataManager.SetCurrentDateTimeToExerciseTimer();
+            dataManager.SetStartDateTimeToExerciseTimer(DateTime.UtcNow);
 
 
             DTODay currentDay = new DTODay() { Name = "TestDay2" };
@@ -661,7 +647,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Session
             dataManager.TryAddTempExercises(DTOModelBuilder.DTOTestExercises, out _);
             dataManager.AddTempResultsExercise(DTOModelBuilder.DTOTestResultExercises);
 
-            dataManager.SetCurrentDateTimeToExerciseTimer();
+            dataManager.SetStartDateTimeToExerciseTimer(DateTime.UtcNow);
 
             DTOExercise currentExercise = new DTOExercise() { Name = "TestExercise2", Mode = ExercisesMods.Count };
 
