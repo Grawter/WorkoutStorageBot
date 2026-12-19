@@ -8,10 +8,10 @@ using WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic;
 using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackCommandHandler.Context

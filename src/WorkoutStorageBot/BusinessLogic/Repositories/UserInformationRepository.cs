@@ -2,7 +2,7 @@
 using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 using Telegram.Bot.Types;
-using WorkoutStorageBot.Model.AppContext;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Repositories

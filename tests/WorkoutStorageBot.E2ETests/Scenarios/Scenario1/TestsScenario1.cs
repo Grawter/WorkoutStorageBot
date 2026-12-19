@@ -18,9 +18,9 @@ using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Sender;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
+using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 {

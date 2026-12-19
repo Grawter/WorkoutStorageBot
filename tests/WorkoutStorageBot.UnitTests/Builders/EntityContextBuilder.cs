@@ -2,7 +2,7 @@
 
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using WorkoutStorageBot.Model.AppContext;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.UnitTests.Builders

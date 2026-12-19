@@ -4,8 +4,8 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Telegram.Bot.Types;
 using WorkoutStorageBot.BusinessLogic.Repositories;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Repositories

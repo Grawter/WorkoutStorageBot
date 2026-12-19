@@ -1,5 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using WorkoutStorageBot.Model.AppContext;
+using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.Core.Extensions
 {

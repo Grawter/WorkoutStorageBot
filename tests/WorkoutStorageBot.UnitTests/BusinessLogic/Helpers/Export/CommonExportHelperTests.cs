@@ -1,7 +1,7 @@
 ﻿using FluentAssertions;
 using WorkoutStorageBot.BusinessLogic.Helpers.Export;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.UnitTests.Builders;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.Export

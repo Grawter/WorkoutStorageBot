@@ -7,9 +7,9 @@ using WorkoutStorageBot.BusinessLogic.Helpers.Converters;
 using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Core.Helpers;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic

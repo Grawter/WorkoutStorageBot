@@ -1,7 +1,7 @@
 ﻿using FluentAssertions;
 using WorkoutStorageBot.BusinessLogic.Repositories;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.Core.Logging;
 
 namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Repositories

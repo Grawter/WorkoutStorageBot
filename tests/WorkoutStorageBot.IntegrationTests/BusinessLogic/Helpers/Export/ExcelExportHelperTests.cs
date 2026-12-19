@@ -4,8 +4,8 @@ using Microsoft.IO;
 using OfficeOpenXml;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.Export;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Helpers.Export

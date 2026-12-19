@@ -10,7 +10,7 @@ using WorkoutStorageBot.Core.Helpers;
 using WorkoutStorageBot.Core.Manager;
 using WorkoutStorageBot.Core.Managers;
 using WorkoutStorageBot.Core.Sender;
-using WorkoutStorageBot.Model.AppContext;
+using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.Core.BotTools.Listener
 {

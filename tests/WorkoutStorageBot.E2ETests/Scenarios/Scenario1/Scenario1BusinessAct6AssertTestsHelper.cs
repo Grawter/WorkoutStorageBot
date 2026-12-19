@@ -4,8 +4,8 @@ using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
-using WorkoutStorageBot.Model.AppContext;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
+using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 {
