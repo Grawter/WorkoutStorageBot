@@ -33,16 +33,17 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
                 { "FindLogByID", (x, y, z) => Task.FromResult(x.FindLogByIDCommand(y, isEventID: false)) },
                 { "FindLogByEventID", (x, y, z) => Task.FromResult(x.FindLogByIDCommand(y, isEventID: true)) },
                 { "AdminUsers", (x, y, z) => Task.FromResult(x.AdminUsersCommand()) },
-                { "ShowCountActiveSessions", (x, y, z) => Task.FromResult(x.ShowCountActiveSessionsCommand(y)) },
+                { "ShowCountActiveSessions", (x, y, z) => x.ShowCountActiveSessionsCommand(y, z) },
                 { "SendMessageToUser", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 1)) },
                 { "SendMessagesToActiveUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 2)) },
                 { "SendMessagesToAllUsers", (x, y, z) => Task.FromResult(x.SendMessageToUsersCommand(y, mode: 3)) },
                 { "СhangeUserLimitsMods", (x, y, z) => Task.FromResult(x.ChangeUserLimitsModsCommand(y)) },
                 { "ChangeUserState", (x, y, z) => Task.FromResult(x.ChangeUserStateCommand(y)) },
                 { "DeleteUser", (x, y, z) => Task.FromResult(x.DeleteUserCommand(y)) },
-                { "ShowStartConfiguration", (x, y, z) => Task.FromResult(x.ShowStartConfigurationCommand(y)) },
-                { "ChangeLimitsMods", (x, y, z) => Task.FromResult(x.ChangeLimitsModsCommand(y)) },
-                { "ChangeWhiteListMode", (x, y, z) => Task.FromResult(x.ChangeWhiteListModeCommand()) },
+                { "ShowStartedConfiguration", (x, y, z) => Task.FromResult(x.ShowStartedConfigurationCommand()) },
+                { "ShowCurrentConfiguration", (x, y, z) => x.ShowCurrentConfigurationCommand(z) },
+                { "ChangeLimitsMods", (x, y, z) => x.ChangeLimitsModsCommand(y, z) },
+                { "ChangeWhiteListMode", (x, y, z) => x.ChangeWhiteListModeCommand(z) },
                 { "DisableBot", (x, y, z) => Task.FromResult(x.DisableBotCommand(y)) },
             };
 
@@ -203,11 +204,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ShowCountActiveSessionsCommand(CallBackCHTools callBackCHTools)
+        private async Task<IInformationSet> ShowCountActiveSessionsCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
             TimeZoneInfo timeZone = TimeHelper.GetTimeZoneInfo(callBackCHTools.HandlerResult.CurrentUserContext.UserInformation.TimeZoneId);
-            
-            int countActiveUserContexts = this.ContextKeeper.UserContextsCount;
+
+            int countActiveUserContexts = await this.ContextKeeper.GetUserContextsCount(cancellationToken);
 
             string userLocalDateTimeStr = TimeHelper.FormatUtcAsUserLocalDateTime(this.TimeProvider.GetUtcNow().UtcDateTime, timeZone, CommonConsts.Common.DateTimeFormatHoursFirst);
 
@@ -286,9 +287,23 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ShowStartConfigurationCommand(CommandHandlerTools commandHandlerTools)
+        private IInformationSet ShowStartedConfigurationCommand()
         {
-            string serializedConfigurationData = this.ConfigurationManager.GetSerializedConfigurationData().RemoveTags();
+            string serializedConfigurationData = this.ConfigurationManager.GetSerializedStartedConfigurationData().RemoveTags();
+
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder(@$"Стартовая настройка:
+{serializedConfigurationData}", "Выберите интересующее действие");
+
+            (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
+
+            IInformationSet informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
+
+            return informationSet;
+        }
+
+        private async Task<IInformationSet> ShowCurrentConfigurationCommand(CancellationToken cancellationToken)
+        {
+            string serializedConfigurationData = (await this.ConfigurationManager.GetSerializedCurrentConfigurationData(cancellationToken)).RemoveTags();
 
             ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder(@$"Текущая настройка:
 {serializedConfigurationData}", "Выберите интересующее действие");
@@ -300,14 +315,16 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ChangeLimitsModsCommand(CallBackCHTools callBackCHTools)
+        private async Task<IInformationSet> ChangeLimitsModsCommand(CallBackCHTools callBackCHTools, CancellationToken cancellationToken)
         {
-            UserContext currentUserContext = callBackCHTools.HandlerResult.CurrentUserContext;
+            bool currentIsNeedLimits = await LimitsKeeper.GetIsNeedLimits(cancellationToken);
 
-            LimitsKeeper.IsNeedLimits = !LimitsKeeper.IsNeedLimits;
+            await LimitsKeeper.SetIsNeedLimits(!currentIsNeedLimits, cancellationToken);
+
+            bool newIsNeedLimits = await LimitsKeeper.GetIsNeedLimits(cancellationToken);
 
             ResponseTextBuilder responseTextBuilder =
-                new ResponseTextBuilder($"Глобальный режим использования лимитов переключён в: {LimitsKeeper.IsNeedLimits.ToString().AddBold()}",
+                new ResponseTextBuilder($"Глобальный режим использования лимитов переключён в: {newIsNeedLimits.ToString().AddBold()}",
                 "Выберите интересующее действие");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 
@@ -330,11 +347,15 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
             return informationSet;
         }
 
-        private IInformationSet ChangeWhiteListModeCommand()
+        private async Task<IInformationSet> ChangeWhiteListModeCommand(CancellationToken cancellationToken)
         {
-            this.ConfigurationManager.WhiteListIsEnable = !this.ConfigurationManager.WhiteListIsEnable;
+            bool currentWhiteListIsEnable = await this.ConfigurationManager.GetWhiteListIsEnable(cancellationToken);
 
-            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Белый список включён: {this.ConfigurationManager.WhiteListIsEnable.ToString().AddBold()}",
+            await this.ConfigurationManager.SetWhiteListIsEnable(!currentWhiteListIsEnable, cancellationToken);
+
+            bool newWhiteListIsEnable = await this.ConfigurationManager.GetWhiteListIsEnable(cancellationToken);
+
+            ResponseTextBuilder responseTextBuilder = new ResponseTextBuilder($"Белый список включён: {newWhiteListIsEnable.ToString().AddBold()}",
                 "Выберите интересующее действие");
             (ButtonsSet, ButtonsSet) buttonsSets = (ButtonsSet.Admin, ButtonsSet.Main);
 

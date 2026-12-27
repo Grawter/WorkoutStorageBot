@@ -3,3 +3,5 @@
 .git
 .gitignore
 .vs
+docker/
+**/.env

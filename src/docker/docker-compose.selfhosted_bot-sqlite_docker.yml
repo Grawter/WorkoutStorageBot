@@ -1,0 +1,21 @@
+name: bot_sqlite_docker
+
+services:
+  workoutstoragebot:
+    build:
+      context: .. # На папку выше
+      dockerfile: WorkoutStorageBot/Dockerfile
+    image: workoutstoragebot:latest
+    container_name: workoutstoragebot_container
+    restart: on-failure
+    environment:
+      App__Mode: SelfHosted
+      DB__Provider: Sqlite
+      DB__ConnectionString: Data Source=/app/data/Workout_Storage.db
+      DB__EnsureCreated: "True"
+    volumes:
+      - bot_data:/app/data
+
+volumes:
+  bot_data:
+    name: workoutstoragebot_data

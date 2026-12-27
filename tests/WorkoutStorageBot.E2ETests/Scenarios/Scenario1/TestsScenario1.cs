@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using System.Diagnostics;
+using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 using WorkoutStorageBot.Application.Configuration;
@@ -16,10 +17,12 @@ using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
 using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Repositories;
 using WorkoutStorageBot.Consts;
+using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
+using WorkoutStorageBot.TestCommon.Fakes;
 using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
@@ -51,19 +54,30 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         private readonly string secondExerciseNameOnSecondDayInSecondCycle;
         private readonly string firstExerciseNameOnFirstDayInThirdCycle;
 
+
+        private readonly Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock;
+        private readonly Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock;
+        private readonly Mock<ILogger<AuthHandler>> authHandlerLoggerMock;
+        private readonly Mock<ILogger<AdminCH>> adminCHLoggerMock;
+
         private readonly SqliteConnection dbConnection;
 
         private readonly EntityContext entityContext;
 
-        private readonly Mock<IBotResponseSender> botResponseSenderMock;
+        private readonly Mock<ITelegramBotClient> telegramBotClientMock;
+        private readonly IBotResponseSender botResponseSender;
 
-        private readonly IContextKeeper contextKeeper;
+        private IContextKeeper? contextKeeper;
 
-        private readonly ILimitsKeeper limitsKeeper;
+        private IContextKeeper ContextKeeper => contextKeeper.ThrowIfNull();
 
-        private readonly List<UpdateHandler> handlers;
+        private ILimitsKeeper? limitsKeeper;
+        private ILimitsKeeper LimitsKeeper => limitsKeeper.ThrowIfNull();
 
-        private readonly CommonTestsHelper commonTestsHelper;
+        private List<UpdateHandler>? handlers;
+
+        private CommonTestsHelper? commonTestsHelper;
+        private CommonTestsHelper CommonTestsHelper => commonTestsHelper.ThrowIfNull();
 
         private IEnumerable<InlineKeyboardButton> lastSuggestedButtons;
 
@@ -96,10 +110,10 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             secondExerciseNameOnSecondDayInSecondCycle = "222";
             firstExerciseNameOnFirstDayInThirdCycle = "311";
 
-            Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock = new();
-            Mock<ILogger<UserInformationRepository>> userInformationRepositoryLoggerMock = new();
-            Mock<ILogger<AuthHandler>> authHandlerLoggerMock = new();
-            Mock<ILogger<AdminCH>> adminCHLoggerMock = new();
+            configurationManagerLoggerMock = new();
+            userInformationRepositoryLoggerMock = new();
+            authHandlerLoggerMock = new();
+            adminCHLoggerMock = new();
             
             dbConnection = new SqliteConnection("Data Source=:memory:");
             dbConnection.Open();
@@ -114,51 +128,25 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             entityContext.Database.OpenConnection();
             entityContext.Database.EnsureCreated();
 
-            contextKeeper = new DictionaryAdapterContextKeeper();
-            
-
-            botResponseSenderMock = new();
-
-            ConfigurationData configurationData = new ConfigurationData()
-            {
-                DB = new DbSettings() { Database = "test" },
-                Bot = new BotSettings() { Token = "1", IsNeedLimits = true }
-            };
-
-            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
-            AccessChecker accessChecker = new AccessChecker(configurationManager);
-
-            TimeProvider timeProvider = TimeProvider.System;
-
-            limitsKeeper = new DictionaryLimitsKeeper(configurationManager, timeProvider);
-
-            UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
-            LogsRepository logsRepository = new LogsRepository(entityContext);
-
-            CommonCH commonCH = new CommonCH();
-            WorkoutCH workoutCH = new WorkoutCH(entityContext, timeProvider);
-            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, limitsKeeper, userInformationRepository);
-            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager, timeProvider);
-            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSenderMock.Object, contextKeeper, limitsKeeper, timeProvider);
-
-            handlers = new List<UpdateHandler>()
-            {
-                new AuthHandler(authHandlerLoggerMock.Object, userInformationRepository, accessChecker, contextKeeper, limitsKeeper, botResponseSenderMock.Object),
-                new MainRouterHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH),
-            };
-
-            commonTestsHelper = new CommonTestsHelper(botResponseSenderMock.Object, handlers, userName, userID, firstName);
+            telegramBotClientMock = new();
+            botResponseSender = new BotResponseSender(telegramBotClientMock.Object);
 
             lastSuggestedButtons = new List<InlineKeyboardButton>();
 
             lastSuggestedButtonsStr = string.Empty;
         }
         
-        [Fact]
-        public async Task TestScenario1()
+        [Theory]
+        [InlineData("SelfHosted")]
+        [InlineData("Distributed")]
+        public async Task TestScenario1(string appModeStr)
         {
+            // Arrange
+            InitializeDI(appModeStr);
+
             entityContext.UsersInformation.Should().BeEmpty();
 
+            // Act & Assert
             await ExecuteAndAssertBusinessAct1();
             await ExecuteAndAssertBusinessAct2();
             await ExecuteAndAssertBusinessAct3();
@@ -170,13 +158,62 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
             await ExecuteAndAssertBusinessAct9();
         }
 
+        private void InitializeDI(string appModeStr)
+        {
+            AppMode appMode = Enum.Parse<AppMode>(appModeStr);
+
+            ConfigurationData configurationData = new ConfigurationData()
+            {
+                DB = new DbSettings() { ConnectionString = "data source=Database" },
+                Bot = new BotSettings() { Token = "1", IsNeedLimits = true }
+            };
+
+            FakeRedis? fakeRedis = appMode == AppMode.Distributed ? new FakeRedis() : null;
+
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object,
+                configurationData,
+                fakeRedis?.Multiplexer,
+                fakeRedis != null ? "wsb" : null);
+            AccessChecker accessChecker = new AccessChecker(configurationManager);
+
+            TimeProvider timeProvider = TimeProvider.System;
+
+            if (fakeRedis == null)
+            {
+                contextKeeper = new MemoryCacheContextKeeper(0);
+                limitsKeeper = new MemoryCacheLimitsKeeper(configurationManager, timeProvider);
+            }
+            else
+            {
+                contextKeeper = new RedisContextKeeper(fakeRedis.Multiplexer, "wsb", 6);
+                limitsKeeper = new RedisLimitsKeeper(configurationManager, TimeProvider.System, fakeRedis.Multiplexer, "wsb");
+            }
+
+            UserInformationRepository userInformationRepository = new UserInformationRepository(userInformationRepositoryLoggerMock.Object, entityContext);
+            LogsRepository logsRepository = new LogsRepository(entityContext);
+
+            CommonCH commonCH = new CommonCH();
+            WorkoutCH workoutCH = new WorkoutCH(entityContext, timeProvider);
+            SettingsCH settingsCH = new SettingsCH(entityContext, configurationManager, contextKeeper, limitsKeeper, userInformationRepository);
+            AdminCH adminCH = new AdminCH(adminCHLoggerMock.Object, logsRepository, contextKeeper, limitsKeeper, configurationManager, timeProvider);
+            TextMessageCH textMessageCH = new TextMessageCH(entityContext, logsRepository, userInformationRepository, botResponseSender, contextKeeper, limitsKeeper, timeProvider);
+
+            handlers = new List<UpdateHandler>()
+            {
+                new AuthHandler(authHandlerLoggerMock.Object, userInformationRepository, accessChecker, contextKeeper, limitsKeeper, botResponseSender),
+                new MainRouterHandler(commonCH, workoutCH, settingsCH, adminCH, textMessageCH),
+            };
+
+            commonTestsHelper = new CommonTestsHelper(telegramBotClientMock, botResponseSender, handlers, contextKeeper, userName, userID, firstName);
+        }
+
         /// <summary>
         /// Бизнес действие1: Регистрация юзера @TestUser с циклом (1), двумя днями(11 12), четырьмя упражнениями(111 112 121 122).
         /// Проверяем регистрацию и заполнение цикла, дней и упражнений при регистрации
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct1()
         {
-            Scenario1BusinessAct1AssertsTestsHelper scenario1BusinessAct1AssertTestsHelper = new Scenario1BusinessAct1AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct1AssertsTestsHelper scenario1BusinessAct1AssertTestsHelper = new Scenario1BusinessAct1AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -255,7 +292,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct2()
         {
-            Scenario1BusinessAct2AssertsTestsHelper scenario1BusinessAct2AssertTestsHelper = new Scenario1BusinessAct2AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct2AssertsTestsHelper scenario1BusinessAct2AssertTestsHelper = new Scenario1BusinessAct2AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -362,7 +399,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct3()
         {
-            Scenario1BusinessAct3AssertsTestsHelper scenario1BusinessAct3AssertTestsHelper = new Scenario1BusinessAct3AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct3AssertsTestsHelper scenario1BusinessAct3AssertTestsHelper = new Scenario1BusinessAct3AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -444,7 +481,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct4()
         {
-            Scenario1BusinessAct4AssertsTestsHelper scenario1BusinessAct4AssertTestsHelper = new Scenario1BusinessAct4AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct4AssertsTestsHelper scenario1BusinessAct4AssertTestsHelper = new Scenario1BusinessAct4AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -568,7 +605,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct5()
         {
-            Scenario1BusinessAct5AssertsTestsHelper scenario1BusinessAct5AssertTestsHelper = new Scenario1BusinessAct5AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct5AssertsTestsHelper scenario1BusinessAct5AssertTestsHelper = new Scenario1BusinessAct5AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -706,7 +743,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct6()
         {
-            Scenario1BusinessAct6AssertsTestsHelper scenario1BusinessAct6AssertTestsHelper = new Scenario1BusinessAct6AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct6AssertsTestsHelper scenario1BusinessAct6AssertTestsHelper = new Scenario1BusinessAct6AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -812,7 +849,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct7()
         {
-            Scenario1BusinessAct7AssertsTestsHelper scenario1BusinessAct7AssertTestsHelper = new Scenario1BusinessAct7AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct7AssertsTestsHelper scenario1BusinessAct7AssertTestsHelper = new Scenario1BusinessAct7AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -900,7 +937,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct8()
         {
-            Scenario1BusinessAct8AssertsTestsHelper scenario1BusinessAct8AssertTestsHelper = new Scenario1BusinessAct8AssertsTestsHelper(contextKeeper,
+            Scenario1BusinessAct8AssertsTestsHelper scenario1BusinessAct8AssertTestsHelper = new Scenario1BusinessAct8AssertsTestsHelper(ContextKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -1013,8 +1050,8 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         /// </summary>
         private async Task ExecuteAndAssertBusinessAct9()
         {
-            Scenario1BusinessAct9AssertsTestsHelper scenario1BusinessAct9AssertTestsHelper = new Scenario1BusinessAct9AssertsTestsHelper(contextKeeper,
-                                                                                                                                         limitsKeeper,
+            Scenario1BusinessAct9AssertsTestsHelper scenario1BusinessAct9AssertTestsHelper = new Scenario1BusinessAct9AssertsTestsHelper(ContextKeeper,
+                                                                                                                                         LimitsKeeper,
                                                                                                                                          entityContext,
                                                                                                                                          userName,
                                                                                                                                          userID,
@@ -1036,9 +1073,9 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
         private async Task CreateMessageUpdateThenStartProcessThenAssertResult(string text, Func<List<HandlerResult>, Task> assertAction)
         {
-            Update update = commonTestsHelper.GetMessageUpdate(text);
+            Update update = CommonTestsHelper.GetMessageUpdate(text);
 
-            List<HandlerResult> handlerResults = await commonTestsHelper.StartProcess(update, TestContext.Current.CancellationToken);
+            List<HandlerResult> handlerResults = await CommonTestsHelper.StartProcess(update, TestContext.Current.CancellationToken);
 
             await assertAction.Invoke(handlerResults);
 
@@ -1067,9 +1104,9 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
         
         private async Task CreateCallBackUpdateThenStartProcessThenAssertResults(string data, Func<List<HandlerResult>, Task> assertAction, bool withSetupLastSuggestedButtons)
         {
-            Update update = commonTestsHelper.GetCallBackUpdate(data);
+            Update update = CommonTestsHelper.GetCallBackUpdate(data);
 
-            List<HandlerResult> handlerResults = await commonTestsHelper.StartProcess(update, TestContext.Current.CancellationToken);
+            List<HandlerResult> handlerResults = await CommonTestsHelper.StartProcess(update, TestContext.Current.CancellationToken);
 
             await assertAction.Invoke(handlerResults);
 
@@ -1083,15 +1120,11 @@ namespace WorkoutStorageBot.E2ETests.Scenarios.Scenario1
 
         private void SetupLastSuggestedButtons(List<HandlerResult> handlerResults)
         {
-            UserContext? userContext = contextKeeper.GetUserContext(userID);
-            userContext.Should().NotBeNull();
-
             AuthorizedHandlerResult? authorizedHandlerResult = handlerResults.LastOrDefault() as AuthorizedHandlerResult;
             authorizedHandlerResult.Should().NotBeNull();
-            IInformationSet? informationSet = authorizedHandlerResult.InformationSet;
-            informationSet.Should().NotBeNull();
+            authorizedHandlerResult.IsNeedSendResponse.Should().BeTrue("кнопки могли быть отправлены только вместе с ответом");
 
-            lastSuggestedButtons = commonTestsHelper.GetCallBackRoutingToNextActFromVerticalButtons(userContext, informationSet.ButtonsSets, informationSet.AdditionalParameters);
+            lastSuggestedButtons = CommonTestsHelper.GetLastSentButtons();
         }
 
         private void SetupLastSuggestedButtonsStr()

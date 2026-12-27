@@ -11,6 +11,8 @@
   <ItemGroup>
     <None Remove="Application\Settings\appsettings.json" />
     <None Remove="Application\Settings\nlog.config" />
+    <None Remove="Application\Settings\nlog.database.PostgreSql.config" />
+    <None Remove="Application\Settings\nlog.database.Sqlite.config" />
     <None Remove="Application\Settings\TemplateAppSettings.json" />
   </ItemGroup>
 
@@ -19,6 +21,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Application\Settings\nlog.config">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Application\Settings\nlog.database.PostgreSql.config">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Application\Settings\nlog.database.Sqlite.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Application\Settings\TemplateAppSettings.json">
@@ -34,7 +42,8 @@
     <PackageReference Include="NLog.Database" Version="6.2.2" />
     <PackageReference Include="NLog.Extensions.Hosting" Version="6.3.0" />
     <PackageReference Include="NLog.Extensions.Logging" Version="6.3.0" />
-    <PackageReference Include="Telegram.Bot" Version="22.10.5.1" />
+    <PackageReference Include="StackExchange.Redis" Version="3.6.0" />
+    <PackageReference Include="Telegram.Bot" Version="22.10.5.2" />
   </ItemGroup>
 
   <ItemGroup>

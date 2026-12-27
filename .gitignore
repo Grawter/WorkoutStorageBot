@@ -7,3 +7,6 @@ obj/
 TestResults/
 CoverageReport/
 appsettings.json
+.env.*
+# Исключение для файлов, начинающихся на .env и кончающихся на .example 
+!.env.*.example 

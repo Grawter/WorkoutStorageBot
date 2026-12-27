@@ -2,27 +2,22 @@
 {
     internal class CancellationManager : IDisposable
     {
-        private readonly CancellationTokenSource _cts = new();
+        private readonly CancellationTokenSource cts = new();
 
-        internal CancellationToken CancellationToken => _cts.Token;
+        private bool isDisposed;
+
+        internal CancellationToken CancellationToken => cts.Token;
 
         internal void Cancel() 
-            => _cts.Cancel();
+            => cts.Cancel();
 
-        internal void Dispose()
+        void IDisposable.Dispose()
         {
-            try 
-            { 
-                _cts.Cancel(); 
-            } 
-            catch (ObjectDisposedException) 
-            { 
-            }
+            if (Interlocked.Exchange(ref isDisposed, true))
+                return;
 
-            _cts.Dispose();
+            cts.Cancel();
+            cts.Dispose();
         }
-
-        void IDisposable.Dispose() 
-            => Dispose();
     }
 }

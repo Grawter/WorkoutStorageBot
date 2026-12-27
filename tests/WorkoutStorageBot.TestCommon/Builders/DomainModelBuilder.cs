@@ -2,51 +2,51 @@
 
 using WorkoutStorageModels.Entities.BusinessLogic;
 
-namespace WorkoutStorageBot.UnitTests.Builders
+namespace WorkoutStorageBot.TestCommon.Builders
 {
-    internal class DomainModelBuilder
+    public class DomainModelBuilder
     {
         private UserInformation testUserInformation;
         private bool testUserInformationWasInit;
-        internal UserInformation TestUserInformation => testUserInformationWasInit
+        public UserInformation TestUserInformation => testUserInformationWasInit
             ? testUserInformation
             : throw new InvalidOperationException($"{nameof(testUserInformation)} not initialized");
 
 
         private Cycle testCycle;
         private bool testCycleWasInit;
-        internal Cycle TestCycle => testCycleWasInit
+        public Cycle TestCycle => testCycleWasInit
             ? testCycle
             : throw new InvalidOperationException($"{nameof(testCycle)} not initialized");
 
 
         private Day testDay;
         private bool testDayWasInit;
-        internal Day TestDay => testDayWasInit
+        public Day TestDay => testDayWasInit
             ? testDay
             : throw new InvalidOperationException($"{nameof(testDay)} not initialized");
 
 
         private Exercise testExercise;
         private bool testExerciseWasInit;
-        internal Exercise TestExercise => testExerciseWasInit
+        public Exercise TestExercise => testExerciseWasInit
             ? testExercise
             : throw new InvalidOperationException($"{nameof(testExercise)} not initialized");
 
 
         private ResultExercise testResultExercise;
         private bool testResultExerciseWasInit;
-        internal ResultExercise TestResultExercise => testResultExerciseWasInit
+        public ResultExercise TestResultExercise => testResultExerciseWasInit
             ? testResultExercise
             : throw new InvalidOperationException($"{nameof(testResultExercise)} not initialized");
 
 
-        internal DomainModelBuilder()
+        public DomainModelBuilder()
         {
 
         }
 
-        internal DomainModelBuilder WithUserInformation()
+        public DomainModelBuilder WithUserInformation()
         {
             testUserInformation = new UserInformation
             {
@@ -64,7 +64,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithCycleByUserInformation()
+        public DomainModelBuilder WithCycleByUserInformation()
         {
             testCycle = new Cycle
             {
@@ -83,7 +83,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithCycle()
+        public DomainModelBuilder WithCycle()
         {
             testCycle = new Cycle
             {
@@ -98,7 +98,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithDayByCycle()
+        public DomainModelBuilder WithDayByCycle()
         {
             testDay = new Day
             {
@@ -116,7 +116,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithDay()
+        public DomainModelBuilder WithDay()
         {
             testDay = new Day
             {
@@ -130,7 +130,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithExerciseByDay()
+        public DomainModelBuilder WithExerciseByDay()
         {
             testExercise = new Exercise
             {
@@ -149,7 +149,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithExercise()
+        public DomainModelBuilder WithExercise()
         {
             testExercise = new Exercise
             {
@@ -164,7 +164,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithResultExerciseByExercise()
+        public DomainModelBuilder WithResultExerciseByExercise()
         {
             testResultExercise = new ResultExercise
             {
@@ -183,7 +183,7 @@ namespace WorkoutStorageBot.UnitTests.Builders
             return this;
         }
 
-        internal DomainModelBuilder WithResultExercise()
+        public DomainModelBuilder WithResultExercise()
         {
             testResultExercise = new ResultExercise
             {

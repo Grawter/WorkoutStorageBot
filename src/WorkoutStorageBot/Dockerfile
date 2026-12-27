@@ -1,5 +1,5 @@
 # Сборка
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 
 WORKDIR /src
 
@@ -16,13 +16,10 @@ WORKDIR /src/WorkoutStorageBot
 RUN dotnet publish -c Release -o /app/publish --no-restore
 
 # Запуск
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/runtime:11.0
 
 WORKDIR /app
 
 COPY --from=build /app/publish .
-
-# Создание папки data (на случай, если volume пустой)
-RUN mkdir -p /app/data
 
 ENTRYPOINT ["dotnet", "WorkoutStorageBot.dll"]

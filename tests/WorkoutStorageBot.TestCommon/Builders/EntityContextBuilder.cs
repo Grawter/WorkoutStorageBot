@@ -5,9 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
-namespace WorkoutStorageBot.UnitTests.Helpers
+namespace WorkoutStorageBot.TestCommon.Builders
 {
-    internal class EntityContextBuilder : IDisposable
+    public class EntityContextBuilder : IDisposable
     {
         private SqliteConnection connection;
         private DbContextOptions<EntityContext> options;
@@ -21,14 +21,14 @@ namespace WorkoutStorageBot.UnitTests.Helpers
 
         private UserInformation testUserInformation;
         private bool testUserInformationWasInit;
-        internal UserInformation TestUserInformation => testUserInformationWasInit
+        public UserInformation TestUserInformation => testUserInformationWasInit
             ? testUserInformation
             : throw new InvalidOperationException($"{nameof(testUserInformation)} not initialized");
 
 
         private List<UserInformation> testUserInformations;
         private bool testUserInformationsWasInit;
-        internal List<UserInformation> TestUserInformations => testUserInformationsWasInit 
+        public List<UserInformation> TestUserInformations => testUserInformationsWasInit 
             ? testUserInformations
             : throw new InvalidOperationException($"{nameof(testUserInformations)} not initialized");
 
@@ -40,14 +40,14 @@ namespace WorkoutStorageBot.UnitTests.Helpers
 
         private Cycle testCycle;
         private bool testCycleWasInit;
-        internal Cycle TestCycle => testCycleWasInit
+        public Cycle TestCycle => testCycleWasInit
             ? testCycle
             : throw new InvalidOperationException($"{nameof(testCycle)} not initialized");
 
 
         private List<Cycle> testCycles;
         private bool testCyclesWasInit;
-        internal List<Cycle> TestCycles => testCyclesWasInit
+        public List<Cycle> TestCycles => testCyclesWasInit
             ? testCycles
             : throw new InvalidOperationException($"{nameof(testCycles)} not initialized");
 
@@ -59,14 +59,14 @@ namespace WorkoutStorageBot.UnitTests.Helpers
 
         private Day testDay;
         private bool testDayWasInit;
-        internal Day TestDay => testDayWasInit
+        public Day TestDay => testDayWasInit
             ? testDay
             : throw new InvalidOperationException($"{nameof(testDay)} not initialized");
 
 
         private List<Day> testDays;
         private bool testDaysWasInit;
-        internal List<Day> TestDays => testDaysWasInit
+        public List<Day> TestDays => testDaysWasInit
             ? testDays
             : throw new InvalidOperationException($"{nameof(testDays)} not initialized");
 
@@ -78,14 +78,14 @@ namespace WorkoutStorageBot.UnitTests.Helpers
 
         private Exercise testExercise;
         private bool testExerciseWasInit;
-        internal Exercise TestExercise => testExerciseWasInit
+        public Exercise TestExercise => testExerciseWasInit
             ? testExercise
             : throw new InvalidOperationException($"{nameof(testExercise)} not initialized");
 
 
         private List<Exercise> testExercises;
         private bool testExercisesWasInit;
-        internal List<Exercise> TestExercises => testExercisesWasInit
+        public List<Exercise> TestExercises => testExercisesWasInit
             ? testExercises
             : throw new InvalidOperationException($"{nameof(testExercises)} not initialized");
 
@@ -97,14 +97,14 @@ namespace WorkoutStorageBot.UnitTests.Helpers
 
         private ResultExercise testResultExercise;
         private bool testResultExerciseWasInit;
-        internal ResultExercise TestResultExercise => testResultExerciseWasInit
+        public ResultExercise TestResultExercise => testResultExerciseWasInit
             ? testResultExercise
             : throw new InvalidOperationException($"{nameof(testResultExercise)} not initialized");
 
 
         private List<ResultExercise> testResultExercises;
         private bool testResultExercisesWasInit;
-        internal List<ResultExercise> TestResultExercises => testResultExercisesWasInit
+        public List<ResultExercise> TestResultExercises => testResultExercisesWasInit
             ? testResultExercises
             : throw new InvalidOperationException($"{nameof(testResultExercises)} not initialized");
 
@@ -113,7 +113,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
                ? TestResultExercise.Id
                : TestResultExercises.First().Id;
 
-        internal EntityContextBuilder()
+        public EntityContextBuilder()
         {
             connection = new SqliteConnection("Data Source=:memory:");
             connection.Open();
@@ -124,7 +124,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
                 .Options;
         }
 
-        internal EntityContext Build()
+        public EntityContext Build()
         {
             if (!contextWasInit)
                 throw new InvalidOperationException($"The context was not created.");
@@ -132,7 +132,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return context;
         }
 
-        internal EntityContextBuilder Create()
+        public EntityContextBuilder Create()
         {
             context = new EntityContext(options);
             context.Database.OpenConnection();
@@ -143,13 +143,13 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithUserInformation(bool whiteList = false, bool blackList = false)
+        public EntityContextBuilder WithUserInformation(string username = "@TestUsername", long userId = 1, bool whiteList = false, bool blackList = false)
         {
             testUserInformation = new UserInformation
             {
                 FirstName = "TestFirstName",
-                Username = "@TestUsername",
-                UserId = 1,
+                Username = username,
+                UserId = userId,
                 WhiteList = whiteList,
                 BlackList = blackList,
                 TimeZoneId = "Europe/Moscow"
@@ -163,12 +163,12 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithUserInformations()
+        public EntityContextBuilder WithUserInformations()
         {
             testUserInformations =
             [
-                new UserInformation() { FirstName = "TestFirstName1", Username = "@TestUsername1", TimeZoneId = "Europe/Moscow", },
-                new UserInformation() { FirstName = "TestFirstName2", Username = "@TestUsername2", TimeZoneId = "Europe/Moscow", },
+                new UserInformation() { FirstName = "TestFirstName1", Username = "@TestUsername1", TimeZoneId = "Europe/Moscow" },
+                new UserInformation() { FirstName = "TestFirstName2", Username = "@TestUsername2", TimeZoneId = "Europe/Moscow" },
             ];
 
             Context.UsersInformation.AddRange(testUserInformations);
@@ -179,7 +179,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithCycle(string name = "TestCycle", bool isActive = false, bool isArchive = false)
+        public EntityContextBuilder WithCycle(string name = "TestCycle", bool isActive = false, bool isArchive = false)
         {
             testCycle = new Cycle() { Name = name, UserInformationId = UserInformationId, IsActive = isActive, IsArchive = isArchive };
 
@@ -191,7 +191,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithCycleDetached(string name = "TestCycle", bool isActive = false, bool isArchive = false)
+        public EntityContextBuilder WithCycleDetached(string name = "TestCycle", bool isActive = false, bool isArchive = false)
         {
             WithCycle(name, isActive, isArchive);
 
@@ -200,7 +200,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithCycles()
+        public EntityContextBuilder WithCycles()
         {
             testCycles =
            [
@@ -216,7 +216,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithCyclesOnOtherUserInformations()
+        public EntityContextBuilder WithCyclesOnOtherUserInformations()
         {
             testCycles =
            [
@@ -232,7 +232,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithDay(string name = "TestDay", bool isArchive = false)
+        public EntityContextBuilder WithDay(string name = "TestDay", bool isArchive = false)
         {
             testDay = new Day() { Name = name, CycleId = CycleId, IsArchive = isArchive };
 
@@ -244,7 +244,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithDayDetached(string name = "TestDay", bool isArchive = false)
+        public EntityContextBuilder WithDayDetached(string name = "TestDay", bool isArchive = false)
         {
             WithDay(name, isArchive);
 
@@ -253,7 +253,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithDays()
+        public EntityContextBuilder WithDays()
         {
             testDays =
            [
@@ -269,7 +269,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithExercise(string name = "TestExercise", bool isArchive = false, ExercisesMods mode = ExercisesMods.Count)
+        public EntityContextBuilder WithExercise(string name = "TestExercise", bool isArchive = false, ExercisesMods mode = ExercisesMods.Count)
         {
             testExercise = new Exercise() { Name = name, Mode = mode, DayId = DayId, IsArchive = isArchive };
 
@@ -281,7 +281,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithExerciseDetached(string name = "TestExercise", bool isArchive = false, ExercisesMods mode = ExercisesMods.Count)
+        public EntityContextBuilder WithExerciseDetached(string name = "TestExercise", bool isArchive = false, ExercisesMods mode = ExercisesMods.Count)
         {
             WithExercise(name, isArchive, mode);
 
@@ -290,7 +290,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithExercises()
+        public EntityContextBuilder WithExercises()
         {
             testExercises =
            [
@@ -307,7 +307,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithResultExercise()
+        public EntityContextBuilder WithResultExercise()
         {
             testResultExercise = new ResultExercise() { Count = 20, ExerciseId = ExerciseId };
 
@@ -319,7 +319,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithResultExerciseDetached()
+        public EntityContextBuilder WithResultExerciseDetached()
         {
             WithResultExercise();
 
@@ -328,7 +328,7 @@ namespace WorkoutStorageBot.UnitTests.Helpers
             return this;
         }
 
-        internal EntityContextBuilder WithResultExercises()
+        public EntityContextBuilder WithResultExercises()
         {
             testResultExercises = 
            [

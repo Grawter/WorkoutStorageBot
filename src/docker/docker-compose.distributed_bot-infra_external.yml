@@ -1,0 +1,20 @@
+name: bot_infra_external
+
+services:
+  workoutstoragebot:
+    build:
+      context: .. # На папку выше
+      dockerfile: WorkoutStorageBot/Dockerfile
+    image: workoutstoragebot:latest
+    container_name: workoutstoragebot_container
+    restart: on-failure
+    extra_hosts:
+      - "host.docker.internal:${HOST_GATEWAY:-host-gateway}"
+    environment:
+      App__Mode: Distributed
+      DB__Provider: PostgreSql
+      DB__ConnectionString: ${DB_CONNECTION_STRING}
+      DB__EnsureCreated: "True"
+      Redis__ConnectionString: ${REDIS_CONNECTION_STRING}
+      Redis__Prefix: ${REDIS_PREFIX:-wsb}
+      Redis__ContextTtlHours: ${REDIS_CONTEXT_TTL_HOURS:-0}

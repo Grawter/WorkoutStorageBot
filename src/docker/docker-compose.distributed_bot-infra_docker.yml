@@ -1,0 +1,65 @@
+name: bot_infra_docker
+
+services:
+  workoutstoragebot:
+    build:
+      context: .. # На папку выше
+      dockerfile: WorkoutStorageBot/Dockerfile
+    image: workoutstoragebot:latest
+    container_name: workoutstoragebot_container
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      App__Mode: Distributed
+      DB__Provider: PostgreSql
+      DB__ConnectionString: Host=postgres;Port=5432;Database=Workout_Storage;Username=${PG_USER:-bot};Password=${PG_PASSWORD:-botpass}
+      DB__EnsureCreated: "True"
+      Redis__ConnectionString: redis:6379
+      Redis__Prefix: ${REDIS_PREFIX:-wsb}
+      Redis__ContextTtlHours: ${REDIS_CONTEXT_TTL_HOURS:-0}
+
+  postgres:
+    image: postgres:19
+    pull_policy: always
+    container_name: workoutstorage_postgres
+    restart: on-failure
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: Workout_Storage
+      POSTGRES_USER: ${PG_USER:-bot}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-botpass}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:8
+    pull_policy: always
+    container_name: workoutstorage_redis
+    ports:
+      - "6379:6379"
+    restart: on-failure
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  postgres_data:
+    name: workoutstorage_postgres_data
+  redis_data:
+    name: workoutstorage_redis_data

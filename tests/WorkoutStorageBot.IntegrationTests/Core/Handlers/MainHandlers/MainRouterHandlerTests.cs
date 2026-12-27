@@ -20,7 +20,7 @@ using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
-using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
@@ -186,7 +186,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
             ConfigurationData configurationData = new ConfigurationData()
             {
-                DB = new DbSettings() { Database = "test" },
+                DB = new DbSettings() { ConnectionString = "data source=Database" },
                 Bot = new BotSettings() { Token = "1" }
             };
 

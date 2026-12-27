@@ -22,7 +22,7 @@ using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
-using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 using WorkoutStorageModels.Entities.Core.Logging;
@@ -1516,7 +1516,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 await entityContext.SaveChangesAsync(TestContext.Current.CancellationToken);
             }
             else
-                this.contextKeeperMock.Setup(x => x.GetUserIdsFromUserContexts()).Returns([1, 2]);
+                this.contextKeeperMock.Setup(x => x.GetUserIdsFromUserContexts(It.IsAny<CancellationToken>())).ReturnsAsync([1, 2]);
 
             QueryFrom queryFrom = QueryFrom.NoMatter;
 
@@ -1590,7 +1590,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            contextKeeperMock.Setup(x => x.GetUserContext(builder.TestUserInformation.UserId)).Returns(userContext);
+            contextKeeperMock.Setup(x => x.GetUserContext(builder.TestUserInformation.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(userContext);
 
             userContext.UserInformation.WhiteList.Should().BeFalse();
             userContext.UserInformation.BlackList.Should().BeFalse();
@@ -1713,7 +1713,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
             MessageTextBuilder messageTextBuilder = new MessageTextBuilder(data);
 
-            contextKeeperMock.Setup(x => x.GetUserContext(builder.TestUserInformation.UserId)).Returns(userContext);
+            contextKeeperMock.Setup(x => x.GetUserContext(builder.TestUserInformation.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(userContext);
 
             TextMessageCHTools textMessageCHTools = new TextMessageCHTools()
             {
@@ -1800,11 +1800,17 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
         [InlineData("@NotFoundUser")]
         [InlineData("1")]
         [InlineData("@TestUsername")]
+        [InlineData("@TestUsername2")]
         public async Task GetInformationSet_WithDeleteUserNavigationTarget_ShouldReturnExpectedIInformationSet(string data)
         {
             // Arrange
             QueryFrom queryFrom = QueryFrom.NoMatter;
             MessageNavigationTarget messageNavigationTarget = MessageNavigationTarget.DeleteUser;
+
+            if (data == "@TestUsername2")
+            {
+                builder.WithUserInformation(username: data, userId: 2);
+            }
 
             UserContext userContext = commandHandlerTools.HandlerResult.CurrentUserContext;
 
@@ -1844,7 +1850,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 userInformationForDelete.Should().NotBeNull();
 
             }
-            else if (data.Contains("22") || data.Contains("NotFoundUser"))
+            else if (data == "22" || data == "NotFoundUser")
             {
                 informationSet.Message.Should().Be(@$"Пользователь {data.AddBoldAndQuotes()} не найден!
 ======================
@@ -1857,7 +1863,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
                 userInformationForDelete = await entityContext.UsersInformation.FirstOrDefaultAsync(TestContext.Current.CancellationToken);
                 userInformationForDelete.Should().NotBeNull();
             }
-            else if (data.Contains("1") || data.Contains("TestUsername"))
+            else if (data == "1" || data == "TestUsername")
             {
                 informationSet.Message.Should().Be(@$"Пользователь {builder.TestUserInformation.Username.AddBoldAndQuotes()} ({builder.TestUserInformation.Id}) был успешно удалён
 ======================
@@ -1869,6 +1875,23 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MessageCommandHandler
 
                 userInformationForDelete = await entityContext.UsersInformation.FirstOrDefaultAsync(TestContext.Current.CancellationToken);
                 userInformationForDelete.Should().BeNull();
+
+                commandHandlerTools.HandlerResult.IsContextRemoved.Should().BeTrue();
+            }
+            else if (data == "@TestUsername2")
+            {
+                informationSet.Message.Should().Be(@$"Пользователь {data.AddBoldAndQuotes()} ({2}) был успешно удалён
+======================
+
+Выберите интересующее действие
+");
+
+                informationSet.ButtonsSets.Should().Be((ButtonsSet.AdminUsers, ButtonsSet.Admin));
+
+                userInformationForDelete = await entityContext.UsersInformation.Skip(1).FirstOrDefaultAsync(TestContext.Current.CancellationToken);
+                userInformationForDelete.Should().BeNull();
+
+                commandHandlerTools.HandlerResult.IsContextRemoved.Should().BeFalse();
             }
 
             userContext.Navigation.MessageNavigationTarget.Should().Be(messageNavigationTarget);

@@ -16,7 +16,8 @@ namespace WorkoutStorageBot.BusinessLogic.Buttons.Factories
             {
                 AddInlineButton("Логи", "3|Logs");
                 AddInlineButton("Администрирование пользователей", "3|AdminUsers");
-                AddInlineButton("Показать стартовую настройку", "3|ShowStartConfiguration");
+                AddInlineButton("Показать стартовую настройку", "3|ShowStartedConfiguration");
+                AddInlineButton("Показать текущую настройку", "3|ShowCurrentConfiguration");
                 AddInlineButton("Сменить режим использования лимитов", "3|ChangeLimitsMods");
                 AddInlineButton("Сменить режим белого списка", "3|ChangeWhiteListMode");
                 AddInlineButton("Выключить бота", "3|DisableBot");

@@ -1,7 +1,10 @@
 ﻿using FluentAssertions;
+using Moq;
+using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
 using WorkoutStorageBot.BusinessLogic.Buttons.Provider;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
 using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.Core.Handlers.Abstraction;
@@ -12,14 +15,18 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
 {
     internal class CommonTestsHelper
     {
+        private readonly Mock<ITelegramBotClient> telegramBotClientMock;
         private readonly IBotResponseSender botResponseSender;
         private readonly List<UpdateHandler> handlers;
+        private readonly IContextKeeper contextKeeper;
         private readonly string userName;
         private readonly long userID;
         private readonly string firstName;
 
-        internal CommonTestsHelper(IBotResponseSender botResponseSender,
+        internal CommonTestsHelper(Mock<ITelegramBotClient> telegramBotClientMock,
+                                   IBotResponseSender botResponseSender,
                                    List<UpdateHandler> handlers,
+                                   IContextKeeper contextKeeper,
                                    string userName, 
                                    long userID, 
                                    string firstName,
@@ -41,8 +48,10 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
                                    string firstExerciseNameOnSecondDayInSecondycle = "221",
                                    string secondExerciseNameOnSecondDayInSecondCycle = "222")
         {
+            this.telegramBotClientMock = telegramBotClientMock;
             this.botResponseSender = botResponseSender;
             this.handlers = handlers;
+            this.contextKeeper = contextKeeper;
             this.userName = userName;
             this.userID = userID;
             this.firstName = firstName;
@@ -75,6 +84,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
             {
                 CallbackQuery = new CallbackQuery()
                 {
+                    Id = Guid.NewGuid().ToString(),
                     Data = data,
                     From = new User()
                     {
@@ -102,37 +112,66 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
 
             List<HandlerResult> handlerResults = new List<HandlerResult>();
 
-            foreach (UpdateHandler handler in handlers)
+            // Зеркалим UpdateManager.StartProcess: в Distributed контекст в кэше — копия снимка,
+            // поэтому правки хендлеров (навигация, DataManager, новый CallBackId) нужно зафиксировать явно.
+            // try/finally обязателен: внутри цикла есть ранний return по IsNeedStopFurtherProcessing.
+            AuthorizedHandlerResult? lastAuthorizedResult = null;
+            bool isProcessingCompleted = false;
+
+            try
             {
-                HandlerResult newHandlerResult = await handler.Process(handlerResult, cancellationToken);
-                handlerResults.Add(newHandlerResult);
-                handlerResult = newHandlerResult;
-
-                if (handlerResult is AuthorizedHandlerResult authorizedHandlerResult && authorizedHandlerResult.IsNeedSendResponse)
+                foreach (UpdateHandler handler in handlers)
                 {
-                    authorizedHandlerResult.InformationSet.Should().NotBeNull();
+                    HandlerResult newHandlerResult = await handler.Process(handlerResult, cancellationToken);
+                    handlerResults.Add(newHandlerResult);
+                    handlerResult = newHandlerResult;
 
-                    await botResponseSender.SendResponse(authorizedHandlerResult.ShortUpdateInfo.ChatId, authorizedHandlerResult.InformationSet, authorizedHandlerResult.CurrentUserContext, cancellationToken);
+                    if (handlerResult is AuthorizedHandlerResult currentAuthorizedResult)
+                        lastAuthorizedResult = currentAuthorizedResult;
+
+                    if (handlerResult is AuthorizedHandlerResult authorizedHandlerResult && authorizedHandlerResult.IsNeedSendResponse)
+                    {
+                        authorizedHandlerResult.InformationSet.Should().NotBeNull();
+
+                        await botResponseSender.SendResponse(authorizedHandlerResult.ShortUpdateInfo.ChatId, authorizedHandlerResult.InformationSet, authorizedHandlerResult.CurrentUserContext, cancellationToken);
+                    }
+
+                    if (handlerResult.IsNeedStopBot)
+                        true.Should().BeFalse("Нереализуемо в тестах");
+
+                    if (handlerResult.IsNeedStopFurtherProcessing)
+                    {
+                        isProcessingCompleted = true;
+                        return handlerResults;
+                    }
                 }
 
-                if (handlerResult.IsNeedStopBot)
-                    true.Should().BeFalse("Нереализуемо в тестах");
-
-                if (handlerResult.IsNeedStopFurtherProcessing)
-                    return handlerResults;
+                isProcessingCompleted = true;
+                return handlerResults;
             }
-
-            return handlerResults;
+            finally
+            {
+                if (isProcessingCompleted && lastAuthorizedResult != null && !lastAuthorizedResult.IsContextRemoved)
+                {
+                    await contextKeeper.SetUserContext(lastAuthorizedResult.CurrentUserContext.UserInformation.UserId,
+                                                       lastAuthorizedResult.CurrentUserContext,
+                                                       cancellationToken);
+                }
+            }
         }
 
-        internal IEnumerable<InlineKeyboardButton> GetCallBackRoutingToNextActFromVerticalButtons(UserContext userContext,
-                                                   (ButtonsSet buttonsSet, ButtonsSet backButtonsSet) buttonsSets,
-                                                   Dictionary<string, string>? additionalParameters)
+        internal IEnumerable<InlineKeyboardButton> GetLastSentButtons()
         {
-            InlineButtonsProvider buttonsProvider = new InlineButtonsProvider(userContext);
-            InlineKeyboardMarkup buttonsMarkup = (InlineKeyboardMarkup)buttonsProvider.GetInlineButtons(buttonsSets, additionalParameters);
+            InlineKeyboardMarkup? buttonsMarkup = telegramBotClientMock.Invocations.Where(i => i.Method.Name == "SendRequest")
+                                                                                   .Select(i => i.Arguments[0])
+                                                                                   .OfType<object>()
+                                                                                   .Select(request => request.GetType().GetProperty("ReplyMarkup")?.GetValue(request))
+                                                                                   .OfType<InlineKeyboardMarkup>()
+                                                                                   .LastOrDefault();
 
-            IEnumerable<InlineKeyboardButton>? buttons = buttonsMarkup.InlineKeyboard.SelectMany(x => x);
+            buttonsMarkup.Should().NotBeNull("кнопки берутся из реально отправленной разметки, а не перегенерируются");
+
+            IEnumerable<InlineKeyboardButton> buttons = buttonsMarkup!.InlineKeyboard.SelectMany(x => x);
             buttons.Should().NotBeNull();
 
             return buttons;

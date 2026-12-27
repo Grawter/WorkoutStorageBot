@@ -246,5 +246,22 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
 
             return domain;
         }
+
+        internal void RestoreState(DTOCycle? currentCycle,
+                                   DTODay? currentDay,
+                                   DTOExercise? currentExercise,
+                                   List<DTOExercise>? tempExercises,
+                                   List<DTOResultExercise>? tempResultsExercise,
+                                   DateTime exerciseTimer)
+        {
+            // Прямое восстановление состояния из снимка кэша.
+            // SetCurrentDomain тут не подходит: он сбрасывает дочерние домены и временные данные.
+            CurrentCycle = currentCycle;
+            CurrentDay = currentDay;
+            CurrentExercise = currentExercise;
+            TempExercises = tempExercises;
+            TempResultsExercise = tempResultsExercise;
+            ExerciseTimer = exerciseTimer;
+        }
     }
 }

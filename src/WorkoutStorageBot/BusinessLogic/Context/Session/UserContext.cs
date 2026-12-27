@@ -1,7 +1,7 @@
-﻿using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
-using WorkoutStorageBot.BusinessLogic.Enums;
+﻿using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Helpers.Crypto;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
+using WorkoutStorageBot.Model.DTO.Context;
 
 namespace WorkoutStorageBot.BusinessLogic.Context.Session
 {
@@ -41,6 +41,48 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
         internal void GenerateNewCallBackId()
         {
             CallBackId = CryptographyHelper.CreateRandomCallBackQueryId();
+        }
+
+        internal UserContextSnapshot ToSnapshot()
+        {
+            return new UserContextSnapshot()
+            {
+                UserInformation = UserInformation,
+                Roles = Roles,
+                ActiveCycle = ActiveCycle,
+                CallBackId = CallBackId,
+                CurrentCycle = DataManager.CurrentCycle,
+                CurrentDay = DataManager.CurrentDay,
+                CurrentExercise = DataManager.CurrentExercise,
+                TempExercises = DataManager.TempExercises,
+                TempResultsExercise = DataManager.TempResultsExercise,
+                ExerciseTimer = DataManager.ExerciseTimer,
+                MessageNavigationTarget = Navigation.MessageNavigationTarget,
+                QueryFrom = Navigation.QueryFrom,
+            };
+        }
+
+        internal static UserContext FromSnapshot(UserContextSnapshot snapshot)
+        {
+            ArgumentNullException.ThrowIfNull(snapshot);
+
+            UserContext userContext = new UserContext(snapshot.UserInformation, snapshot.Roles);
+
+            // ActiveCycle берём из снимка, а не вычисленный в конструкторе:
+            // нужно сохранить тот же экземпляр, что лежит в UserInformation.Cycles
+            userContext.ActiveCycle = snapshot.ActiveCycle;
+            userContext.CallBackId = snapshot.CallBackId;
+
+            userContext.DataManager.RestoreState(snapshot.CurrentCycle,
+                                                 snapshot.CurrentDay,
+                                                 snapshot.CurrentExercise,
+                                                 snapshot.TempExercises,
+                                                 snapshot.TempResultsExercise,
+                                                 snapshot.ExerciseTimer);
+
+            userContext.Navigation.RestoreState(snapshot.MessageNavigationTarget, snapshot.QueryFrom);
+
+            return userContext;
         }
     }
 }

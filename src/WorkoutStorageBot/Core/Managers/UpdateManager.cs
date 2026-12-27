@@ -2,6 +2,8 @@
 using Telegram.Bot.Types;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers;
+using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
+using WorkoutStorageBot.BusinessLogic.Context.Session;
 using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.BusinessLogic.Helpers.Updates;
 using WorkoutStorageBot.BusinessLogic.Repositories;
@@ -25,6 +27,7 @@ namespace WorkoutStorageBot.Core.Manager
         private readonly IBotResponseSender botResponseSender;
         private readonly ConfigurationManager configurationManager;
         private readonly AccessChecker accessChecker;
+        private readonly IContextKeeper contextKeeper;
 
         public UpdateManager(ILogger<UpdateManager> logger,
                              CancellationManager cancellationManager,
@@ -33,7 +36,8 @@ namespace WorkoutStorageBot.Core.Manager
                              MainRouterHandler mainRouterHandler,
                              IBotResponseSender botResponseSender,
                              ConfigurationManager configurationManager,
-                             AccessChecker accessChecker
+                             AccessChecker accessChecker,
+                             IContextKeeper contextKeeper
                              )
         {
             this.logger = logger;
@@ -53,6 +57,8 @@ namespace WorkoutStorageBot.Core.Manager
             this.configurationManager = configurationManager;
 
             this.accessChecker = accessChecker;
+
+            this.contextKeeper = contextKeeper;
         }
 
         internal async Task ProcessUpdate(Update update, CancellationToken cancellationToken)
@@ -78,23 +84,75 @@ namespace WorkoutStorageBot.Core.Manager
                 Update = update,
             };
 
-            foreach (UpdateHandler handler in handlers)
+            AuthorizedHandlerResult? lastAuthorizedResult = null;
+            bool isProcessingCompleted = false;
+
+            try
             {
-                handlerResult = await handler.Process(handlerResult, cancellationToken);
-
-                if (handlerResult is AuthorizedHandlerResult authorizedHandlerResult && authorizedHandlerResult.IsNeedSendResponse)
+                foreach (UpdateHandler handler in handlers)
                 {
-                    if (authorizedHandlerResult.InformationSet == null)
-                        throw new InvalidOperationException($"{nameof(authorizedHandlerResult.IsNeedSendResponse)} is {authorizedHandlerResult.IsNeedSendResponse}, but {nameof(authorizedHandlerResult.InformationSet)} is null");
+                    handlerResult = await handler.Process(handlerResult, cancellationToken);
 
-                    await botResponseSender.SendResponse(authorizedHandlerResult.ShortUpdateInfo.ChatId, authorizedHandlerResult.InformationSet, authorizedHandlerResult.CurrentUserContext, cancellationToken);
+                    if (handlerResult is AuthorizedHandlerResult currentAuthorizedResult)
+                        lastAuthorizedResult = currentAuthorizedResult;
+
+                    if (handlerResult is AuthorizedHandlerResult authorizedHandlerResult && authorizedHandlerResult.IsNeedSendResponse)
+                    {
+                        if (authorizedHandlerResult.InformationSet == null)
+                            throw new InvalidOperationException($"{nameof(authorizedHandlerResult.IsNeedSendResponse)} is {authorizedHandlerResult.IsNeedSendResponse}, but {nameof(authorizedHandlerResult.InformationSet)} is null");
+
+                        await botResponseSender.SendResponse(authorizedHandlerResult.ShortUpdateInfo.ChatId, authorizedHandlerResult.InformationSet, authorizedHandlerResult.CurrentUserContext, cancellationToken);
+                    }
+
+                    if (handlerResult.IsNeedStopBot)
+                        await StopApp(TimeSpan.FromSeconds(2), cancellationToken);
+
+                    if (handlerResult.IsNeedStopFurtherProcessing)
+                    {
+                        isProcessingCompleted = true;
+                        return;
+                    }
                 }
 
-                if (handlerResult.IsNeedStopBot)
-                    await StopApp(TimeSpan.FromSeconds(2), cancellationToken);
+                isProcessingCompleted = true;
+            }
+            finally
+            {
+                if (isProcessingCompleted && lastAuthorizedResult != null && !lastAuthorizedResult.IsContextRemoved)
+                {
+                    await SaveUserContext(lastAuthorizedResult, cancellationToken);
+                }
+            }
+        }
 
-                if (handlerResult.IsNeedStopFurtherProcessing)
-                    return;
+        private async Task SaveUserContext(AuthorizedHandlerResult authorizedHandlerResult, CancellationToken cancellationToken)
+        {
+            UserContext userContext = authorizedHandlerResult.CurrentUserContext;
+            long userId = userContext.UserInformation.UserId;
+
+            try
+            {
+                await this.contextKeeper.SetUserContext(userId, userContext, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                // Снимок не зафиксирован, а БД уже могла измениться. Оставлять устаревший снимок нельзя:
+                // на нём ломаются CallBackId и поиск доменов по Id. Удаляем запись —
+                // следующий апдейт получит cache miss и перечитает контекст из БД.
+                if (ex is OperationCanceledException)
+                    logger.LogWarning(ex, "Сохранение контекста пользователя {UserId} отменено из-за остановка бота, запись будет инвалидирована", userId);
+                else
+                    logger.LogError(ex, "Не удалось зафиксировать контекст пользователя {UserId} в кэше, запись будет инвалидирована", userId);
+
+                try
+                {
+                    // CancellationToken.None: инвалидация обязана пройти и при отмене/остановке бота
+                    await this.contextKeeper.RemoveUserContext(userId, CancellationToken.None);
+                }
+                catch (Exception removeEx)
+                {
+                    logger.LogError(removeEx, $"Не удалось инвалидировать контекст пользователя {userId} в кэше");
+                }
             }
         }
 
@@ -133,7 +191,7 @@ namespace WorkoutStorageBot.Core.Manager
         {
             UserInformation? userInformation = await userInformationRepository.GetUserInformationWithoutTracking(userId, cancellationToken);
 
-            return userInformation != null && accessChecker.UserHasAccess(userInformation);
+            return userInformation != null && await accessChecker.UserHasAccess(userInformation, cancellationToken);
         }
 
         private async Task NotifyOwnersAboutError(Exception ex, EventId eventId, CancellationToken cancellationToken)

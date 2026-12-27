@@ -16,7 +16,7 @@ using WorkoutStorageBot.Core.Extensions;
 using WorkoutStorageBot.Core.Sender;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
-using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
@@ -289,11 +289,9 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
 
         private AuthHandler GetAuthHandler(bool whiteListEnable)
         {
-            
-
             ConfigurationData configurationData = new ConfigurationData()
             {
-                DB = new DbSettings() { Database = "test" },
+                DB = new DbSettings() { ConnectionString = "data source=Database" },
                 Bot = new BotSettings() { Token = "1", WhiteListIsEnable = whiteListEnable }
             };
 
@@ -362,8 +360,8 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.MainHandlers
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
             UserContext userContext = new UserContext(DTOCurrentUser, Roles.User | Roles.Admin);
 
-            contextKeeperMock.Setup(x => x.HasUserContext(DTOCurrentUser.UserId)).Returns(true);
-            contextKeeperMock.Setup(x => x.GetUserContext(DTOCurrentUser.UserId)).Returns(userContext);
+            contextKeeperMock.Setup(x => x.HasUserContext(DTOCurrentUser.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            contextKeeperMock.Setup(x => x.GetUserContext(DTOCurrentUser.UserId, It.IsAny<CancellationToken>())).ReturnsAsync(userContext);
         }
 
         private void AssertUnknownUpdateInfoScenario(HandlerResult handlerResult)

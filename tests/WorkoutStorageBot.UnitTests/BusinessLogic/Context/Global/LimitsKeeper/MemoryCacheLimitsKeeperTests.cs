@@ -4,37 +4,43 @@ using Moq;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Context.Global.LimitsKeeper;
 
-namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
+namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global.LimitsKeeper
 {
-    public class LimitsKeeperTests
+    public class MemoryCacheLimitsKeeperTests : IDisposable
     {
         private readonly TimeProvider timeProvider = TimeProvider.System;
         private readonly Mock<ILogger<ConfigurationManager>> configurationManagerLoggerMock;
         private readonly ConfigurationManager configurationManager;
         private readonly ILimitsKeeper limitsKeeper;
 
-        public LimitsKeeperTests()
+        public MemoryCacheLimitsKeeperTests()
         {
             configurationManagerLoggerMock = new();
 
-            ConfigurationData configurationData = new ConfigurationData() { DB = new DbSettings() { Database = "test" }, Bot = new BotSettings() { IsNeedLimits = true, Token = "" } };
+            ConfigurationData configurationData = new ConfigurationData() 
+            { 
+                DB = new DbSettings() { ConnectionString = "data source=Database" }, 
+                Bot = new BotSettings() { IsNeedLimits = true, Token = "" } 
+            };
+
             configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
 
-            limitsKeeper = new DictionaryLimitsKeeper(configurationManager, timeProvider);
+            limitsKeeper = new MemoryCacheLimitsKeeper(configurationManager, timeProvider);
         }
 
         [Fact]
-        public void ChangeIsNeedLimits_ShouldChangeIsNeedLimitsOnConfigurationManager()
+        public async Task ChangeIsNeedLimits_ShouldChangeIsNeedLimitsOnConfigurationManager()
         {
             // Arrange
-            bool initialIsNeedLimits = limitsKeeper.IsNeedLimits;
+            bool initialIsNeedLimits = await limitsKeeper.GetIsNeedLimits(TestContext.Current.CancellationToken);
             bool expectedIsNeedLimits = !initialIsNeedLimits;
 
             // Act
-            limitsKeeper.IsNeedLimits = expectedIsNeedLimits;
+            await limitsKeeper.SetIsNeedLimits(expectedIsNeedLimits, TestContext.Current.CancellationToken);
 
             // Assert
-            configurationManager.IsNeedLimits.Should().Be(expectedIsNeedLimits);
+            bool isNeedLimits = await configurationManager.GetIsNeedLimits(TestContext.Current.CancellationToken);
+            isNeedLimits.Should().Be(expectedIsNeedLimits);
 
             configurationManagerLoggerMock.Verify(x => x.Log(LogLevel.Warning,
                                                              It.IsAny<EventId>(),
@@ -48,7 +54,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
         public async Task SetUserTimeLimit_WithOffIsNeedLimits_ShouldNotSetUserTimeLimit()
         {
             // Arrange 
-            limitsKeeper.IsNeedLimits = false;
+            await limitsKeeper.SetIsNeedLimits(false, TestContext.Current.CancellationToken);
 
             // Act
             await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
@@ -206,12 +212,12 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
             // Act
-            limitsKeeper.IsNeedLimits = false;
+            await limitsKeeper.SetIsNeedLimits(false, TestContext.Current.CancellationToken);
 
             bool hasBlockByTimeLimitWithOffLimits = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
             DateTime? userTimeLimitWithOffLimits = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
 
-            limitsKeeper.IsNeedLimits = true;
+            await limitsKeeper.SetIsNeedLimits(true, TestContext.Current.CancellationToken);
 
             bool hasBlockByTimeLimitWithOnLimits = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
             DateTime? userTimeLimitWithOnLimits = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
@@ -272,12 +278,12 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Arrange 
             await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
-            limitsKeeper.IsNeedLimits = false;
+            await limitsKeeper.SetIsNeedLimits(false, TestContext.Current.CancellationToken);
 
             // Act
             await limitsKeeper.RemoveAllUserLimits(1, TestContext.Current.CancellationToken);
 
-            limitsKeeper.IsNeedLimits = true;
+            await limitsKeeper.SetIsNeedLimits(true, TestContext.Current.CancellationToken);
 
             bool hasBlockByTimeLimit = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
             DateTime? userTimeLimit = await limitsKeeper.GetUserTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
@@ -360,7 +366,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Arrange
             await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
-            limitsKeeper.IsNeedLimits = false;
+            await limitsKeeper.SetIsNeedLimits(false, TestContext.Current.CancellationToken);
 
             // Act
             bool hasSomeLimits = await limitsKeeper.HasSomeTimeLimitsByUser(1, TestContext.Current.CancellationToken);
@@ -459,14 +465,15 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
         public async Task SetUserTimeLimitsDisabled_ShouldNotChangeIsNeedLimits()
         {
             // Arrange
-            bool initialIsNeedLimits = limitsKeeper.IsNeedLimits;
+            bool initialIsNeedLimits = await limitsKeeper.GetIsNeedLimits(TestContext.Current.CancellationToken);
 
             // Act
             await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
 
             // Assert
-            limitsKeeper.IsNeedLimits.Should().Be(initialIsNeedLimits);
-            configurationManager.IsNeedLimits.Should().Be(initialIsNeedLimits);
+            bool currentIsNeedLimits = await limitsKeeper.GetIsNeedLimits(TestContext.Current.CancellationToken);
+
+            currentIsNeedLimits.Should().Be(initialIsNeedLimits);
         }
 
         [Fact]
@@ -523,12 +530,12 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
             // Arrange 
             await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
 
-            limitsKeeper.IsNeedLimits = false;
+            await limitsKeeper.SetIsNeedLimits(false, TestContext.Current.CancellationToken);
 
             // Act
             await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
 
-            limitsKeeper.IsNeedLimits = true;
+            await limitsKeeper.SetIsNeedLimits(true, TestContext.Current.CancellationToken);
 
             bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
             bool hasBlockByTimeLimit = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
@@ -542,7 +549,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
         public async Task IsUserTimeLimitsDisabled_WithOffIsNeedLimits_ShouldReturnFalseForNotDisabledUser()
         {
             // Arrange
-            limitsKeeper.IsNeedLimits = false;
+            await limitsKeeper.SetIsNeedLimits(false, TestContext.Current.CancellationToken);
 
             // Act
             bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
@@ -617,6 +624,58 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Context.Global
 
             // Act && Assert
             await act.Should().ThrowAsync<ArgumentOutOfRangeException>();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimit_ShouldNotMarkUserAsDisabled()
+        {
+            // Arrange && Act
+            await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromHours(1), TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+            bool hasBlockByTimeLimit = await limitsKeeper.HasBlockByTimeLimit(1, "testLimit", TestContext.Current.CancellationToken);
+
+            // Assert
+            // Лимиты и маркер живут в одном MemoryCache: ключ лимита — кортеж (long, string), ключ маркера — long.
+            // Они не должны пересекаться.
+            isUserTimeLimitsDisabled.Should().BeFalse();
+            hasBlockByTimeLimit.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task SetUserTimeLimitsDisabled_MarkerShouldNotExpireWithLimit()
+        {
+            // Arrange
+            await limitsKeeper.SetUserTimeLimit(1, "testLimit", TimeSpan.FromMilliseconds(50), TestContext.Current.CancellationToken);
+            await limitsKeeper.SetUserTimeLimitsDisabled(1, true, TestContext.Current.CancellationToken);
+
+            // Act
+            await Task.Delay(200, TestContext.Current.CancellationToken);
+
+            bool isUserTimeLimitsDisabled = await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken);
+            bool hasSomeLimits = await limitsKeeper.HasSomeTimeLimitsByUser(1, TestContext.Current.CancellationToken);
+
+            // Assert
+            // У маркера нет expiration — иначе лимиты молча включились бы обратно
+            isUserTimeLimitsDisabled.Should().BeTrue();
+            hasSomeLimits.Should().BeFalse();
+        }
+
+        [Fact]
+        public async Task RemoveAllUserLimits_WithoutAnyLimits_ShouldNotThrow()
+        {
+            // Arrange
+            Func<Task> act = async () => await limitsKeeper.RemoveAllUserLimits(1, TestContext.Current.CancellationToken);
+
+            // Act && Assert
+            await act.Should().NotThrowAsync();
+            (await limitsKeeper.HasSomeTimeLimitsByUser(1, TestContext.Current.CancellationToken)).Should().BeFalse();
+            (await limitsKeeper.IsUserTimeLimitsDisabled(1, TestContext.Current.CancellationToken)).Should().BeFalse();
+        }
+
+        public void Dispose()
+        {
+            ((IDisposable)limitsKeeper).Dispose();
         }
     }
 }

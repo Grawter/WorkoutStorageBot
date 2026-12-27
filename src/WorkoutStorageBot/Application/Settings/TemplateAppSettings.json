@@ -2,59 +2,83 @@
   // Настроить считывание настроек под свои нужды можно в ConfigurationReader -> GetConfiguration
 
   /*
-  Настройки подключения к БД.
-  По умолчанию используется SQLite, в случае необходимости можно поменять DBProvider: Program -> CreateHostAndSetDI.
-  В случае необходимости можно написать свою реализацию строки подключения: ConfigurationData -> DbSettings -> ConnectionString.
+    Настройки работы приложения.
 
-  EnsureCreated - Требуется ли первичная инициализация БД при старте приложения (Database.EnsureCreated()) [Необязательно] [По умолчанию - False]
-  Server - Сервер DB [Необязательно]
-  Database - Название DB. Путь должен находиться в папке data, т.к. она монтируется как volume [Обязательно]
-  UserName - УЗ для подключения к DB [Необязательно]
-  Password - УЗ для подключения к DB [Необязательно]
-  
-  После инициализации всех зависимостей значения UserName и Password будут заменены на маскированные значения в модели конфигурации. Подробнее: ConfigurationManager -> SetCensorToDBSettings.
+    Mode - SelfHosted / Distributed [Необязательно] [По умолчанию - SelfHosted]
+    SelfHosted - кэш/лимиты/глобальные флаги живут в памяти процесса.
+    Distributed - кэш/лимиты/глобальные флаги живут в Redis, БД - только PostgreSql.
+    Любую настройку можно переопределить переменной окружения (разделитель секций — "__"):
+    App__Mode, DB__Provider, DB__ConnectionString, Redis__ConnectionString, Bot__Token и т.д.
   */
-  "DB": {
-    "EnsureCreated": "False",
-    "Server": "",
-    "Database": "data/test.db",
-    "UserName": "",
-    "Password": ""
+  "App": {
+    "Mode": "SelfHosted"
   },
 
   /*
-  Настройки функциональности бота.
+    Настройки подключения к БД.
 
-  Token - Токен для управления ботом [Обязательно]
-  WhiteListIsEnable - Нужно ли включать режим белого списка [Обязательно]
-  OwnersChatIDs - Telegram ID админов бота (для доступа к админке) [Обязательно]
-  IsNeedCacheContext - Нужно ли включать кэш для глобального контекста (ContextKeeper) [Обязательно]
-  При включённом режиме кэш хранится 6 часов, если к контексту не было обращений.
-  IsNeedLimits - Нужно ли включать режим лимитов. [Необязательно] [По умолчанию - False]
-  IsSupportOnlyKnownTypes - Поддерживать только известные типы обновлений (UpdateType.Message, UpdateType.CallbackQuery). [Необязательно] [По умолчанию - True]
+    EnsureCreated - Требуется ли первичная инициализация БД при старте приложения (Database.EnsureCreated()) [Необязательно] [По умолчанию - False]
+    Provider - Провайдер БД: Sqlite / PostgreSql [Необязательно] [По умолчанию - Sqlite]
+    ConnectionString - Строка подключения в формате провайдера [Обязательно]
+
+    После инициализации всех зависимостей секреты внутри ConnectionString будут замаскированы. Подробнее: ConnectionStringCensor
+  */
+  "DB": {
+    "EnsureCreated": "False",
+    "Provider": "Sqlite",
+    "ConnectionString": "Data Source=data/test.db"
+  },
+
+  /*
+    Настройки функциональности бота.
+
+    Token - Токен для управления ботом [Обязательно]
+    WhiteListIsEnable - Нужно ли включать режим белого списка [Обязательно]
+    OwnersChatIDs - Telegram ID админов бота (для доступа к админке) [Обязательно]
+    SlidingExpirationLocalCache - Время жизни локального кэша контекстов (MemoryCacheContextKeeper) в часах без обращений (sliding TTL) [Необязательно] [По умолчанию - 0. Т.е. постоянно]
+    Имеет смысл только в режиме SelfHosted, в Distributed игнорируется.
+    IsNeedLimits - Нужно ли включать режим лимитов [Необязательно] [По умолчанию - True]
+    IsSupportOnlyKnownTypes - Поддерживать только известные типы обновлений (UpdateType.Message, UpdateType.CallbackQuery) [Необязательно] [По умолчанию - True]
+
+    После инициализации всех зависимостей Token будет замаскирован. Подробнее: ConnectionStringCensor
   */
   "Bot": {
     "Token": "<Your telegram bot token>",
     "WhiteListIsEnable": "False",
     "OwnersChatIDs": [ "000000000" ],
-    "IsNeedCacheContext": "True",
+    "SlidingExpirationLocalCache": "0",
     "IsNeedLimits": "True",
     "IsSupportOnlyKnownTypes": "True"
   },
 
   /*
-  Настройки уведомлений об операциях.
+    Настройки уведомлений об операциях.
 
-  NotifyOwnersAboutCriticalErrors - Отсылать уведомления админам о критических ошибках в боте [Обязательно]
-  NotifyOwnersAboutRuntimeErrors - Отсылать уведомления админам о некритических ошибках в боте [Обязательно]
+    NotifyOwnersAboutCriticalErrors - Отсылать уведомления админам о критических ошибках [Обязательно]
+    NotifyOwnersAboutRuntimeErrors - Отсылать уведомления админам о некритических ошибках [Обязательно]
   */
   "Notifications": {
-    "NotifyOwnersAboutCriticalErrors": "True",
-    "NotifyOwnersAboutRuntimeErrors": "True"
+    "NotifyOwnersAboutCriticalErrors": "False",
+    "NotifyOwnersAboutRuntimeErrors": "False"
   },
 
   /*
-  AboutBot - Описание, выводимое из меню настройки по кнопке "О боте" [Необязательно]
+    Настройки Redis (обязательны для Distributed, в SelfHosted игнорируются).
+
+    ConnectionString - Строка подключения к Redis в нативном формате StackExchange.Redis [Обязательно для Distributed]
+    Prefix - Префикс ключей в Redis [Необязательно] [По умолчанию - wsb]
+    ContextTtlHours - Время жизни контекста пользователя в часах без обращений (sliding TTL) [Необязательно] [По умолчанию - 0. Т.е. постоянно]
+
+    После инициализации всех зависимостей секреты внутри ConnectionString будут замаскированы. Подробнее: ConnectionStringCensor
+  */
+  "Redis": {
+    "ConnectionString": "",
+    "Prefix": "wsb",
+    "ContextTtlHours": "0"
+  },
+
+  /*
+    AboutBot - Описание, выводимое из меню настроек по кнопке "О боте" [Необязательно]
   */
   "AboutBot": "Some information about <b>bot</b>"
 }

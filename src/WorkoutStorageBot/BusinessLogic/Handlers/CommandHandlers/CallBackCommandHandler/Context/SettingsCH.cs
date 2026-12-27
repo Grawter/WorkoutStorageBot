@@ -974,7 +974,8 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.CallBackComma
 
             if (callbackQueryParser.DomainType == CommonConsts.DomainsAndEntities.Account)
             {
-                this.ContextKeeper.RemoveUserContext(currentUserContext.UserInformation.UserId);
+                await this.ContextKeeper.RemoveUserContext(currentUserContext.UserInformation.UserId, cancellationToken);
+                callBackCHTools.HandlerResult.IsContextRemoved = true;
 
                 UserInformation currentUser = await this.UserInformationRepository.GetRequiredUserInformation(currentUserContext.UserInformation.UserId, cancellationToken);
                 await this.UserInformationRepository.DeleteAccount(currentUser, cancellationToken);

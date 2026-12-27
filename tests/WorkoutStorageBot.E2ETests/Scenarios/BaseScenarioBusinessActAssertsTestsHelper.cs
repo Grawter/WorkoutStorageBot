@@ -17,11 +17,11 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
         protected readonly int userInformationID;
 
         internal BaseAssertsBusinessActsAssertsHelper(IContextKeeper contextKeeper,
-                                                        EntityContext entityContext,
-                                                        string userName,
-                                                        long userID,
-                                                        string firstName,
-                                                        int userInformationID)
+                                                      EntityContext entityContext,
+                                                      string userName,
+                                                      long userID,
+                                                      string firstName,
+                                                      int userInformationID)
         {
             this.contextKeeper = contextKeeper;
             this.entityContext = entityContext;
@@ -44,7 +44,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
 
         protected async Task<UserContext> AssertBaseUserContext()
         {
-            UserContext? userContext = contextKeeper.GetUserContext(userID);
+            UserContext? userContext = await contextKeeper.GetUserContext(userID, TestContext.Current.CancellationToken);
 
             userContext.Should().NotBeNull();
             userContext.UserInformation.Username.Should().Be(userName);
@@ -62,6 +62,7 @@ namespace WorkoutStorageBot.E2ETests.Scenarios
             authHandlerResult.InformationSet.Should().BeNull();
             authHandlerResult.IsNewContext.Should().BeFalse();
             authHandlerResult.IsNeedStopFurtherProcessing.Should().BeFalse();
+            authHandlerResult.IsContextRemoved.Should().BeFalse();
         }
 
         protected void AssertBaseMainRouterHandlerResult(MainRouterHandlerResult mainRouterHandlerResult)

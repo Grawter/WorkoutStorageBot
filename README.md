@@ -27,6 +27,7 @@ git clone https://github.com/Grawter/WorkoutStorageBot.git
 
 ```
 cd ./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings
+cp TemplateAppSettings.json appsettings.json
 nano appsettings.json
 ```
 
@@ -34,20 +35,23 @@ nano appsettings.json
 
 ```
 {
+  "App": {
+    "Mode": "SelfHosted"
+  },
+
   "DB": {
-    "EnsureCreated": "True",
-    "Server": "",
-    "Database": "data/test.db",
-    "UserName": "",
-    "Password": ""
+    "EnsureCreated": "False",
+    "Provider": "Sqlite",
+    "ConnectionString": "Data Source=data/test.db"
   },
 
   "Bot": {
     "Token": "<Your telegram bot token>",
     "WhiteListIsEnable": "False",
     "OwnersChatIDs": [ "000000000" ],
-    "IsNeedCacheContext": "False",
-    "IsNeedLimits": "False"
+    "SlidingExpirationLocalCache": "0",
+    "IsNeedLimits": "True",
+    "IsSupportOnlyKnownTypes": "True"
   },
 
   "Notifications": {
@@ -57,14 +61,14 @@ nano appsettings.json
 }
 ```
 Логгирование осуществляется средствами библиотеки NLOG -> https://github.com/nlog/NLog \
-Можно оставить дефолтное, либо настроить по необходимости файл\
-./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings/nlog.config \
+Можно оставить дефолтное, либо настроить по необходимости /nlog файлы\
+./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings/nlog.* \
 
 ### 3. Соберите и запустите бота
 
 ```
-cd ../../..
-docker-compose up -d
+cd ../../../docker
+docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
 ```
 
 ### 4. Создайте свой первый тренировочный цикл
@@ -81,24 +85,31 @@ docker-compose up -d
   // Настроить считывание настроек под свои нужды можно в ConfigurationReader -> GetConfiguration
 
   /*
+  Режим работы приложения.
+
+  Mode - SelfHosted / Distributed [Необязательно] [По умолчанию - SelfHosted]
+  SelfHosted - кэш/лимиты/глобальные флаги живут в памяти процесса.
+  Distributed - кэш/лимиты/глобальные флаги живут в Redis, БД - только PostgreSql.
+  Любую настройку можно переопределить переменной окружения (разделитель секций — "__"):
+  App__Mode, DB__Provider, DB__ConnectionString, Redis__ConnectionString, Bot__Token и т.д.
+  */
+  "App": {
+    "Mode": "SelfHosted"
+  },
+
+  /*
   Настройки подключения к БД.
-  По умолчанию используется SQLite, в случае необходимости можно поменять DBProvider: Program -> CreateHostAndSetDI.
-  В случае необходимости можно написать свою реализацию строки подключения: ConfigurationData -> DbSettings -> ConnectionString.
 
   EnsureCreated - Требуется ли первичная инициализация БД при старте приложения (Database.EnsureCreated()) [Необязательно] [По умолчанию - False]
-  Server - Сервер DB [Необязательно]
-  Database - Название DB. Путь должен находиться в папке data, т.к. она монтируется как volume [Обязательно]
-  UserName - УЗ для подключения к DB [Необязательно]
-  Password - УЗ для подключения к DB [Необязательно]
-  
-  После инициализации всех зависимостей значения UserName и Password будут заменены на маскированные значения в модели конфигурации. Подробнее: ConfigurationManager -> SetCensorToDBSettings.
+  Provider - Провайдер БД: Sqlite / PostgreSql [Необязательно] [По умолчанию - Sqlite]
+  ConnectionString - Строка подключения в формате провайдера [Обязательно]
+
+  После инициализации всех зависимостей секреты внутри ConnectionString будут замаскированы. Подробнее: ConnectionStringCensor
   */
   "DB": {
     "EnsureCreated": "False",
-    "Server": "",
-    "Database": "data/<someName>.db",
-    "UserName": "",
-    "Password": ""
+    "Provider": "Sqlite",
+    "ConnectionString": "Data Source=data/test.db"
   },
 
   /*
@@ -107,16 +118,18 @@ docker-compose up -d
   Token - Токен для управления ботом [Обязательно]
   WhiteListIsEnable - Нужно ли включать режим белого списка [Обязательно]
   OwnersChatIDs - Telegram ID админов бота (для доступа к админке) [Обязательно]
-  IsNeedCacheContext - Нужно ли включать кэш для глобального контекста (ContextKeeper) [Обязательно]
-  При включённом режиме кэш хранится 6 часов, если к контексту не было обращений.
-  IsNeedLimits - Нужно ли включать режим лимитов. [Необязательно] [По умолчанию - False]
+  SlidingExpirationLocalCache - Время жизни локального кэша контекстов (MemoryCacheContextKeeper) в часах без обращений (sliding TTL) [Необязательно] [По умолчанию - 0. Т.е. постоянно]
+  Имеет смысл только в режиме SelfHosted, в Distributed игнорируется.
+  IsNeedLimits - Нужно ли включать режим лимитов. [Необязательно] [По умолчанию - True]
   IsSupportOnlyKnownTypes - Поддерживать только известные типы обновлений (UpdateType.Message, UpdateType.CallbackQuery). [Необязательно] [По умолчанию - True]
+
+  После инициализации всех зависимостей Token будет замаскирован. Подробнее: ConnectionStringCensor.
   */
   "Bot": {
     "Token": "<Your telegram bot token>",
     "WhiteListIsEnable": "False",
     "OwnersChatIDs": [ "000000000" ],
-    "IsNeedCacheContext": "True",
+    "SlidingExpirationLocalCache": "0",
     "IsNeedLimits": "True",
     "IsSupportOnlyKnownTypes": "True"
   },
@@ -128,8 +141,23 @@ docker-compose up -d
   NotifyOwnersAboutRuntimeErrors - Отсылать уведомления админам о некритических ошибках в боте [Обязательно]
   */
   "Notifications": {
-    "NotifyOwnersAboutCriticalErrors": "True",
-    "NotifyOwnersAboutRuntimeErrors": "True"
+    "NotifyOwnersAboutCriticalErrors": "False",
+    "NotifyOwnersAboutRuntimeErrors": "False"
+  },
+
+  /*
+  Настройки Redis (обязательны для режима Distributed, в SelfHosted игнорируются).
+
+  ConnectionString - Строка подключения к Redis в нативном формате StackExchange.Redis [Обязательно для Distributed]
+  Prefix - Префикс ключей в Redis [Необязательно] [По умолчанию - wsb]
+  ContextTtlHours - Время жизни контекста пользователя в часах без обращений (sliding TTL) [Необязательно] [По умолчанию - 0. Т.е. постоянно]
+
+  После инициализации всех зависимостей секреты внутри ConnectionString будут замаскированы. Подробнее: ConnectionStringCensor.
+  */
+  "Redis": {
+    "ConnectionString": "",
+    "Prefix": "wsb",
+    "ContextTtlHours": "0"
   },
 
   /*
@@ -137,6 +165,23 @@ docker-compose up -d
   */
   "AboutBot": "Some information about <b>bot</b>"
 }
+```
+
+## :gear: Режимы запуска (Compose)
+
+В папке `docker` лежат несколько сценариев и .env.*.example для на них:
+- **`docker-compose.distributed_bot-infra_external`** — Распределённый режим с указанием строк подключения к уже существующим PG DB и Redis.
+- **`docker-compose.distributed_bot-infra_docker`** — Распределённый режим, PG DB и Redis поднимаются в докере.
+- **`docker-compose.selfhosted_bot-pg_external`** — Автономный режим с кэшем в памяти и указанием строки подключения к уже существующей PG DB.
+- **`docker-compose.selfhosted_bot-pg_docker`** — Автономный режим с кэшем в памяти и PG DB поднятой в докере.
+- **`docker-compose.selfhosted_bot-sqlite_docker`** — Автономный режим с кэшем в памяти и локальной базой данных Sqlite.
+
+Пример запуска распределённого режима:
+
+```
+cd docker
+<Создание и заполнение .env файла по примеру .env.docker-compose.distributed_bot-infra_external.example>
+docker compose -f docker-compose.distributed_bot-infra_external.yml up
 ```
 
 ## :briefcase: Database Schema
@@ -204,10 +249,12 @@ Enums in Tables:
 
 ## :toolbox: Дополнительная информация
 
-Хранение данных: SQLite + EF
+Хранение данных: SQLite / PostgreSQL + EF Core; Redis — для Distributed режима
 - **WorkoutStorageBot** - Обработка логики бота
 - **WorkoutStorageImport** - Утилита для импорта данных тренировок из JSON
 - **WorkoutStorageModels** - Модели
 - **WorkoutStorageBot.UnitTests** - Unit тесты
 - **WorkoutStorageBot.IntegrationTests** - Интеграционные тесты
 - **WorkoutStorageBot.E2ETests** - E2E тесты
+- **WorkoutStorageImport.UnitTests** - Тесты утилты для импорта данных
+- **WorkoutStorageBot.TestCommon** - Общая логика тестов

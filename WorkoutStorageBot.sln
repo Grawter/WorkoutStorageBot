@@ -10,6 +10,9 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkoutStorageModels", "src\WorkoutStorageModels\WorkoutStorageModels.csproj", "{363E83D6-EDA2-4270-A6E5-1421B84B6AE5}"
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{36D591C7-65C7-A0D1-1CBC-10CDE441BDC8}"
+	ProjectSection(SolutionItems) = preProject
+		src\.dockerignore = src\.dockerignore
+	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{D534C5AD-4E17-48CE-950B-112809036275}"
 	ProjectSection(SolutionItems) = preProject
@@ -23,6 +26,30 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkoutStorageBot.E2ETests", "tests\WorkoutStorageBot.E2ETests\WorkoutStorageBot.E2ETests.csproj", "{2590E683-03DA-472E-B30F-65C3B3019105}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkoutStorageImport.UnitTests", "tests\WorkoutStorageImport.UnitTests\WorkoutStorageImport.UnitTests.csproj", "{106D9043-6D68-4702-8181-4B1E27D41103}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WorkoutStorageBot.TestCommon", "tests\WorkoutStorageBot.TestCommon\WorkoutStorageBot.TestCommon.csproj", "{4D69D417-1679-4448-8E29-7D127EAFA9C8}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Элементы решения", "Элементы решения", "{ECD5FA8F-E5CE-41F2-9C6D-54BCFAA94824}"
+	ProjectSection(SolutionItems) = preProject
+		.gitattributes = .gitattributes
+		.gitignore = .gitignore
+		global.json = global.json
+		LICENSE.txt = LICENSE.txt
+		README.md = README.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docker", "docker", "{076DE5B6-C394-40EC-9251-C9B7D0BA2AF4}"
+	ProjectSection(SolutionItems) = preProject
+		src\docker\.env.docker-compose.distributed_bot-infra_docker.example = src\docker\.env.docker-compose.distributed_bot-infra_docker.example
+		src\docker\.env.docker-compose.distributed_bot-infra_external.example = src\docker\.env.docker-compose.distributed_bot-infra_external.example
+		src\docker\.env.docker-compose.selfhosted_bot-pg_docker.example = src\docker\.env.docker-compose.selfhosted_bot-pg_docker.example
+		src\docker\.env.docker-compose.selfhosted_bot-pg_external.example = src\docker\.env.docker-compose.selfhosted_bot-pg_external.example
+		src\docker\docker-compose.distributed_bot-infra_docker.yml = src\docker\docker-compose.distributed_bot-infra_docker.yml
+		src\docker\docker-compose.distributed_bot-infra_external.yml = src\docker\docker-compose.distributed_bot-infra_external.yml
+		src\docker\docker-compose.selfhosted_bot-pg_docker.yml = src\docker\docker-compose.selfhosted_bot-pg_docker.yml
+		src\docker\docker-compose.selfhosted_bot-pg_external.yml = src\docker\docker-compose.selfhosted_bot-pg_external.yml
+		src\docker\docker-compose.selfhosted_bot-sqlite_docker.yml = src\docker\docker-compose.selfhosted_bot-sqlite_docker.yml
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -58,6 +85,10 @@ Global
 		{106D9043-6D68-4702-8181-4B1E27D41103}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{106D9043-6D68-4702-8181-4B1E27D41103}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{106D9043-6D68-4702-8181-4B1E27D41103}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4D69D417-1679-4448-8E29-7D127EAFA9C8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4D69D417-1679-4448-8E29-7D127EAFA9C8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4D69D417-1679-4448-8E29-7D127EAFA9C8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4D69D417-1679-4448-8E29-7D127EAFA9C8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -70,6 +101,8 @@ Global
 		{7CDC0744-928C-4587-A9B6-85AD17267937} = {D534C5AD-4E17-48CE-950B-112809036275}
 		{2590E683-03DA-472E-B30F-65C3B3019105} = {D534C5AD-4E17-48CE-950B-112809036275}
 		{106D9043-6D68-4702-8181-4B1E27D41103} = {D534C5AD-4E17-48CE-950B-112809036275}
+		{4D69D417-1679-4448-8E29-7D127EAFA9C8} = {D534C5AD-4E17-48CE-950B-112809036275}
+		{076DE5B6-C394-40EC-9251-C9B7D0BA2AF4} = {36D591C7-65C7-A0D1-1CBC-10CDE441BDC8}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {BA179F91-DEC2-4110-AF15-8ADA6962B516}

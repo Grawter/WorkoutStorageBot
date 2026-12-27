@@ -665,9 +665,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
 
             int counter = 0;
 
-            foreach (var userID in isNeedFromDB 
+            IEnumerable<long> userIDs = isNeedFromDB
                 ? await this.Db.UsersInformation.AsNoTracking().Select(x => x.UserId).ToListAsync(cancellationToken)
-                : this.ContextKeeper.GetUserIdsFromUserContexts())
+                : await this.ContextKeeper.GetUserIdsFromUserContexts(cancellationToken);
+
+            foreach (long userID in userIDs)
             {
                 await this.BotResponseSender.SendSimpleNotification(userID, text, cancellationToken);
                 ++counter;
@@ -719,7 +721,13 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return GetInformationSetIfUserNotFound(userIdentity);
             }
 
-            UserContext? userContext = this.ContextKeeper.GetUserContext(user.UserId);
+            bool isForeignContext = user.UserId != currentUserContext.UserInformation.UserId;
+
+            // Свой контекст берём как есть: в Redis GetUserContext вернёт отдельную копию,
+            // и её сохранение затёрло бы навигацию текущего апдейта
+            UserContext? userContext = isForeignContext
+                ? await this.ContextKeeper.GetUserContext(user.UserId, cancellationToken)
+                : currentUserContext;
 
             switch (list)
             {
@@ -747,6 +755,10 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 default:
                     throw new InvalidOperationException($"Неизвестный для изменения список: {list}");
             }
+
+            // В распределённом режиме GetUserContext возвращает копию снимка — правку чужого контекста нужно зафиксировать явно
+            if (userContext != null && isForeignContext)
+                await this.ContextKeeper.SetUserContext(user.UserId, userContext, cancellationToken);
 
             buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);
             informationSet = new MessageInformationSet(responseTextBuilder.Build(), buttonsSets);
@@ -791,7 +803,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return GetInformationSetIfUserNotFound(userIdentity);
             }
 
-            await LimitsKeeper.SetUserTimeLimitsDisabled(user.Id, disabled, cancellationToken);
+            await LimitsKeeper.SetUserTimeLimitsDisabled(user.UserId, disabled, cancellationToken);
 
             responseTextBuilder = new ResponseTextBuilder($"Лимиты для пользователя {user.Username.AddBoldAndQuotes()} ({user.UserId}) отключены: {disabled.ToString().AddBold()}",
                         "Выберите интересующее действие");
@@ -827,12 +839,14 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
 
             if (user == null)
-            {
                 return GetInformationSetIfUserNotFound(userIdentity);
-            }
 
-            this.ContextKeeper.RemoveUserContext(user.UserId);
+            await this.ContextKeeper.RemoveUserContext(user.UserId, cancellationToken);
             await this.UserInformationRepository.DeleteAccount(user, cancellationToken);
+
+            // Если админ удаляет самого себя
+            if (user.UserId == currentUserContext.UserInformation.UserId)
+                textMessageCHTools.HandlerResult.IsContextRemoved = true;
 
             responseTextBuilder = new ResponseTextBuilder($"Пользователь {user.Username.AddBoldAndQuotes()} ({user.UserId}) был успешно удалён", "Выберите интересующее действие");
             buttonsSets = (ButtonsSet.AdminUsers, ButtonsSet.Admin);

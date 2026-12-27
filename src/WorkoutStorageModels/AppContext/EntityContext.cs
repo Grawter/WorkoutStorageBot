@@ -26,6 +26,8 @@ namespace WorkoutStorageModels.AppContext
 
             // SQLite не хранит Kind у DateTime: при чтении всегда приходит DateTimeKind.Unspecified.
             // В БД хранится только UTC. Конвертер помечает прочитанные даты как Kind=Utc.
+            // Для Npgsql конвертер не нужен: DateTime маппится в timestamptz, при чтении Kind=Utc,
+            // а запись требует Kind=Utc — это обеспечивает код через TimeProvider.GetUtcNow().UtcDateTime.
             if (Database.IsSqlite())
             {
                 ValueConverter<DateTime, DateTime> utcConverter = new(

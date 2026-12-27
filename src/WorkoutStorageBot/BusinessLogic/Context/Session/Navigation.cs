@@ -32,5 +32,11 @@ namespace WorkoutStorageBot.BusinessLogic.Context.Session
             ResetMessageNavigationTarget();
             ResetQueryFrom();
         }
+
+        internal void RestoreState(MessageNavigationTarget messageNavigationTarget, QueryFrom queryFrom)
+        {
+            MessageNavigationTarget = messageNavigationTarget;
+            QueryFrom = queryFrom;
+        }
     }
 }

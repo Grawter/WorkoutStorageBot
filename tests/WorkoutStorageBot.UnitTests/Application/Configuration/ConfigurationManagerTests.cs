@@ -1,8 +1,10 @@
 ﻿using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Moq;
+using System.Text.Json;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Extensions;
-using Microsoft.Extensions.Logging;
+using WorkoutStorageBot.Core.Extensions;
 
 namespace WorkoutStorageBot.UnitTests.Application.Configuration
 {
@@ -23,7 +25,7 @@ namespace WorkoutStorageBot.UnitTests.Application.Configuration
                 },
                 DB = new DbSettings()
                 {
-                    Database = "Database",
+                    ConnectionString = "data source=Database",
                 }
             };
 
@@ -31,29 +33,40 @@ namespace WorkoutStorageBot.UnitTests.Application.Configuration
             configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
         }
 
-        [Fact]
-        public void GetSerializedConfigurationData_WithTemplateAppSettings_ShouldCreateSerializedSafeConfigurationData()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task GetSerializedConfigurationData_WithTemplateAppSettings_ShouldCreateSerializedSafeConfigurationData(bool isCurrentConfiguration)
         {
             // Arrange
             string pathToTemplateAppSettings = "./Application/Settings/TemplateAppSettings.json";
-
             ConfigurationData templateConfigurationData = ConfigurationReader.GetConfiguration(pathToTemplateAppSettings);
+
+            string rawToken = templateConfigurationData.Bot.Token;
+            string[] rawOwnersChatIDs = templateConfigurationData.Bot.OwnersChatIDs.ToArray();
+
             ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, templateConfigurationData);
 
             // Act
-            string serializedConfigurationData = configurationManager.GetSerializedConfigurationData()
-                                                                     .RemoveTags();
+            string serializedConfigurationData = isCurrentConfiguration
+                ? await configurationManager.GetSerializedCurrentConfigurationData(TestContext.Current.CancellationToken)
+                : configurationManager.GetSerializedStartedConfigurationData();
+
+            serializedConfigurationData = serializedConfigurationData.RemoveTags();
 
             // Assert
-            // т.к. в шаблоне пустые логин и пароль, проверка реализована через проверку ***, правильная реализация, две строки ниже
-            //serializedConfigurationData.Should().NotContain(templateConfigurationData.DB.UserName);
-            //serializedConfigurationData.Should().NotContain(templateConfigurationData.DB.Password);
-            serializedConfigurationData.Should().Contain("\"UserName\": \"******\"");
-            serializedConfigurationData.Should().Contain("\"Password\": \"******\"");
+            if (templateConfigurationData.DB.Provider == DbProvider.PostgreSql)
+            {
+                serializedConfigurationData.Should().Contain("\"UserName\": \"******\"");
+                serializedConfigurationData.Should().Contain("\"Password\": \"******\"");
+            }
 
-            serializedConfigurationData.Should().NotContain(templateConfigurationData.Bot.Token);
+            serializedConfigurationData.Should().Contain("data source=");
+            serializedConfigurationData.Should().Contain("test.db");
 
-            foreach (string ownerChatID in templateConfigurationData.Bot.OwnersChatIDs)
+            serializedConfigurationData.Should().NotContain(rawToken);
+
+            foreach (string ownerChatID in rawOwnersChatIDs)
             {
                 serializedConfigurationData.Should().NotContain(ownerChatID);
             }
@@ -62,25 +75,125 @@ namespace WorkoutStorageBot.UnitTests.Application.Configuration
         }
 
         [Fact]
-        public void ChangeWhiteListMode_ShouldChangeWhiteListModeAndWriteWarningLog()
+        public async Task GetSerializedConfigurationData_AfterChangeFlags_ShouldKeepConfigValuesInStartedAndShowNewValuesInCurrent()
         {
             // Arrange
-            bool currentWhiteListMode = configurationManager.WhiteListIsEnable;
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            bool initialWhiteListIsEnable = await configurationManager.GetWhiteListIsEnable(cancellationToken);
+            bool initialIsNeedLimits = await configurationManager.GetIsNeedLimits(cancellationToken);
 
             // Act
-            configurationManager.WhiteListIsEnable = !configurationManager.WhiteListIsEnable;
+            await configurationManager.SetWhiteListIsEnable(!initialWhiteListIsEnable, cancellationToken);
+            await configurationManager.SetIsNeedLimits(!initialIsNeedLimits, cancellationToken);
+
+            string serializedStartedConfigurationData = configurationManager.GetSerializedStartedConfigurationData();
+            string serializedCurrentConfigurationData = await configurationManager.GetSerializedCurrentConfigurationData(cancellationToken);
+
+            ConfigurationData startedConfigurationData = JsonSerializer.Deserialize<ConfigurationData>(serializedStartedConfigurationData).ThrowIfNull();
+            ConfigurationData currentConfigurationData = JsonSerializer.Deserialize<ConfigurationData>(serializedCurrentConfigurationData).ThrowIfNull();
 
             // Assert
-            configurationManager.WhiteListIsEnable.Should().Be(!currentWhiteListMode);
+            startedConfigurationData.Bot.WhiteListIsEnable.Should().Be(initialWhiteListIsEnable);
+            startedConfigurationData.Bot.IsNeedLimits.Should().Be(initialIsNeedLimits);
+            currentConfigurationData.Bot.WhiteListIsEnable.Should().Be(!initialWhiteListIsEnable);
+            currentConfigurationData.Bot.IsNeedLimits.Should().Be(!initialIsNeedLimits);
+        }
+
+        [Fact]
+        public async Task OwnersChatIDs_ShouldStayRawForNotificationsAndBeMaskedInSerializedConfigurationData()
+        {
+            // Arrange & Act
+            string serializedConfigurationData = await configurationManager.GetSerializedCurrentConfigurationData(TestContext.Current.CancellationToken);
+            ConfigurationData serializedConfigurationDataModel = JsonSerializer.Deserialize<ConfigurationData>(serializedConfigurationData).ThrowIfNull();
+
+            // Assert
+            // Сырые ID нужны для рассылки владельцам, в отображении они замаскированы
+            configurationManager.OwnersChatIDs.Should().BeEquivalentTo(new[] { "1", "2" });
+            serializedConfigurationDataModel.Bot.OwnersChatIDs.Should().OnlyContain(x => x == "******");
+        }
+
+        [Fact]
+        public async Task GetSerializedConfigurationData_WithPostgreSqlAndRedisSecrets_ShouldCensorOnlySecrets()
+        {
+            // Arrange
+            ConfigurationData configurationData = new ConfigurationData()
+            {
+                App = new AppSettings() { Mode = AppMode.Distributed },
+                DB = new DbSettings()
+                {
+                    Provider = DbProvider.PostgreSql,
+                    ConnectionString = "Host=pg-prod-1;Port=5432;Database=workout;Username=botUser;Password=dbSecret",
+                },
+                Bot = new BotSettings() { Token = "123" },
+                Redis = new RedisSettings()
+                {
+                    ConnectionString = "redis-prod-1:6379,password=redisSecret,user=redisUser",
+                },
+            };
+
+            // Мультиплексор не передаём: цензура строк выполняется независимо от наличия подключения,
+            // а GetSerializedCurrentConfigurationData без мультиплексора берёт флаги из локальной копии
+            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
+
+            // Act
+            string serializedStartedConfigurationData = configurationManager.GetSerializedStartedConfigurationData();
+            string serializedCurrentConfigurationData = await configurationManager.GetSerializedCurrentConfigurationData(TestContext.Current.CancellationToken);
+
+            // Assert
+            foreach (string serializedConfigurationData in new[] { serializedStartedConfigurationData, serializedCurrentConfigurationData })
+            {
+                // Инфраструктурные параметры видны — по ним проверяем, к тому ли серверу подключились
+                serializedConfigurationData.Should().Contain("host=pg-prod-1");
+                serializedConfigurationData.Should().Contain("database=workout");
+                serializedConfigurationData.Should().Contain("redis-prod-1:6379");
+
+                // Секреты наружу не отдаём
+                serializedConfigurationData.Should().NotContain("dbSecret");
+                serializedConfigurationData.Should().NotContain("botUser");
+                serializedConfigurationData.Should().NotContain("redisSecret");
+                serializedConfigurationData.Should().NotContain("redisUser");
+            }
+        }
+
+        [Fact]
+        public async Task ChangeWhiteListMode_ShouldChangeWhiteListModeAndWriteWarningLog()
+        {
+            // Arrange
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            bool currentWhiteListMode = await configurationManager.GetWhiteListIsEnable(cancellationToken);
+
+            // Act
+            await configurationManager.SetWhiteListIsEnable(!currentWhiteListMode, cancellationToken);
+
+            // Assert
+            (await configurationManager.GetWhiteListIsEnable(cancellationToken)).Should().Be(!currentWhiteListMode);
 
             configurationManagerLoggerMock.Verify(x => x.Log(LogLevel.Warning,
                                                              It.IsAny<EventId>(),
                                                              It.IsAny<It.IsAnyType>(),
                                                              It.IsAny<Exception>(),
                                                              It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
-                                                             Times.Once);
+            Times.Once);
         }
 
-        
+        [Fact]
+        public async Task ChangeIsNeedLimits_ShouldChangeIsNeedLimitsAndWriteWarningLog()
+        {
+            // Arrange
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            bool currentIsNeedLimits = await configurationManager.GetIsNeedLimits(cancellationToken);
+
+            // Act
+            await configurationManager.SetIsNeedLimits(!currentIsNeedLimits, cancellationToken);
+
+            // Assert
+            (await configurationManager.GetIsNeedLimits(cancellationToken)).Should().Be(!currentIsNeedLimits);
+            configurationManagerLoggerMock.Verify(x => x.Log(LogLevel.Warning,
+                                                             It.IsAny<EventId>(),
+                                                             It.IsAny<It.IsAnyType>(),
+                                                             It.IsAny<Exception>(),
+                                                             It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+        }
     }
 }

@@ -2,8 +2,8 @@
 {
     internal interface ILimitsKeeper
     {
-        bool IsNeedLimits { get; set; }
-
+        Task<bool> GetIsNeedLimits(CancellationToken cancellationToken);
+        Task SetIsNeedLimits(bool value, CancellationToken cancellationToken);
         Task<bool> IsUserTimeLimitsDisabled(long userId, CancellationToken cancellationToken);
         Task SetUserTimeLimitsDisabled(long userId, bool isDisabled, CancellationToken cancellationToken);
         Task<bool> HasSomeTimeLimitsByUser(long userId, CancellationToken cancellationToken);

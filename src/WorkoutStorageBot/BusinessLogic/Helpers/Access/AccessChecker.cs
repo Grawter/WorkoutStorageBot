@@ -9,24 +9,21 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Access
     {
         private readonly ConfigurationManager configurationManager;
 
-        internal bool WhiteListIsEnable
-        {
-            get => configurationManager.WhiteListIsEnable;
-            set => configurationManager.WhiteListIsEnable = value;
-        }
+        internal Task<bool> GetWhiteListIsEnable(CancellationToken cancellationToken)
+            => configurationManager.GetWhiteListIsEnable(cancellationToken);
 
         public AccessChecker(ConfigurationManager configurationManager) 
         {
             this.configurationManager = configurationManager;
         }
 
-        internal bool UserHasAccess(DTOUserInformation user)
-            => UserHasAccess(user.UserId, user.BlackList, user.WhiteList);
+        internal Task<bool> UserHasAccess(DTOUserInformation user, CancellationToken cancellationToken)
+            => UserHasAccess(user.UserId, user.BlackList, user.WhiteList, cancellationToken);
 
-        internal bool UserHasAccess(UserInformation user)
-            => UserHasAccess(user.UserId, user.BlackList, user.WhiteList);
+        internal Task<bool> UserHasAccess(UserInformation user, CancellationToken cancellationToken)
+            => UserHasAccess(user.UserId, user.BlackList, user.WhiteList, cancellationToken);
 
-        private bool UserHasAccess(long userId, bool userBlackList, bool userWhiteList)
+        private async Task<bool> UserHasAccess(long userId, bool userBlackList, bool userWhiteList, CancellationToken cancellationToken)
         {
             if (UserIsOwner(userId))
                 return true;
@@ -34,7 +31,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Access
             if (userBlackList)
                 return false;
 
-            if (configurationManager.WhiteListIsEnable && !userWhiteList)
+            if (await configurationManager.GetWhiteListIsEnable(cancellationToken) && !userWhiteList)
                 return false;
 
             return true;

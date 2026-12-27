@@ -7,7 +7,7 @@ using WorkoutStorageBot.BusinessLogic.Enums;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.Access;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageBot.UnitTests.Builders;
+using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
@@ -39,7 +39,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
                 },
                 DB = new DbSettings()
                 {
-                    Database = "Database",
+                    ConnectionString = "data source=Database",
                 }
             };
 
@@ -90,13 +90,15 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
             UserInformation userInformation = await entityContext.UsersInformation.FirstAsync(TestContext.Current.CancellationToken);
 
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
             switch (testCase)
             {
                 case 0:
                     userInformation.UserId = 3;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(userInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(userInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -104,7 +106,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
                 case 1:
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(userInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(userInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -115,7 +117,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
                     userInformation.BlackList = true;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(userInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(userInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeFalse();
@@ -126,7 +128,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
                     userInformation.UserId = 3;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(userInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(userInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -134,10 +136,10 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
                 case 4:
                     userInformation.UserId = 3;
-                    configurationManager.WhiteListIsEnable = !configurationManager.WhiteListIsEnable;
+                    await configurationManager.SetWhiteListIsEnable(true, cancellationToken);
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(userInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(userInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeFalse();
@@ -145,11 +147,11 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
                 case 5:
                     userInformation.UserId = 3;
-                    configurationManager.WhiteListIsEnable = !configurationManager.WhiteListIsEnable;
+                    await configurationManager.SetWhiteListIsEnable(true, cancellationToken);
                     userInformation.WhiteList = true;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(userInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(userInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -176,13 +178,15 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
             DTOUserInformation DTOuserInformation = userInformation.ToDTOUserInformation();
 
+            CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+
             switch (testCase)
             {
                 case 0:
                     DTOuserInformation.UserId = 3;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(DTOuserInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(DTOuserInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -190,7 +194,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
                 case 1:
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(DTOuserInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(DTOuserInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -201,7 +205,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
                     DTOuserInformation.BlackList = true;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(DTOuserInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(DTOuserInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeFalse();
@@ -212,7 +216,7 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
                     DTOuserInformation.UserId = 3;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(DTOuserInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(DTOuserInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();
@@ -220,10 +224,11 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
                 case 4:
                     DTOuserInformation.UserId = 3;
-                    configurationManager.WhiteListIsEnable = !configurationManager.WhiteListIsEnable;
+                    
+                    await configurationManager.SetWhiteListIsEnable(true, cancellationToken);
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(DTOuserInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(DTOuserInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeFalse();
@@ -231,11 +236,11 @@ namespace WorkoutStorageBot.UnitTests.BusinessLogic.Access
 
                 case 5:
                     DTOuserInformation.UserId = 3;
-                    configurationManager.WhiteListIsEnable = !configurationManager.WhiteListIsEnable;
+                    await configurationManager.SetWhiteListIsEnable(true, cancellationToken);
                     DTOuserInformation.WhiteList = true;
 
                     // Act
-                    userHasAccess = accessChecker.UserHasAccess(DTOuserInformation);
+                    userHasAccess = await accessChecker.UserHasAccess(DTOuserInformation, cancellationToken);
 
                     // Assert
                     userHasAccess.Should().BeTrue();

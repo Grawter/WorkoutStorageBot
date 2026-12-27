@@ -11,8 +11,8 @@ namespace WorkoutStorageImport
         static void Main(string[] args)
         {
             int dbApp = GetValueFromInput(@"Выберите базу данных. Введите:
-1, если Sqlite", GetDbType);
-
+1, если Sqlite
+2, если PostgreSql", GetDbType);
             EntityContext entityContext = GetValueFromInput("Введите connectionString для БД", GetEntityContext, dbApp); // GetEntityContext("Data Source= Workout Storage.db");
 
             string workoutStr = GetValueFromInput("Введите расположение .json файла с тренироваками для миграции в ДБ", GetWorkoutStr); // "./Workout.json";
@@ -88,7 +88,7 @@ namespace WorkoutStorageImport
             if (!int.TryParse(typeDbStr, out int dbApp))
                 throw new ExpectedException($"Не удалось распарсить в int значение '{typeDbStr}'");
 
-            if (dbApp < 1 || dbApp > 1)
+            if (dbApp < 1 || dbApp > 2)
                 throw new ExpectedException($"Некорректное значение базы данных: '{typeDbStr}'");
 
             return dbApp;
@@ -105,6 +105,9 @@ namespace WorkoutStorageImport
             {
                 case 1:
                     options = optionsBuilder.UseSqlite(connectionString).Options;
+                    break;
+                case 2:
+                    options = optionsBuilder.UseNpgsql(connectionString).Options;
                     break;
                 default:
                     throw new ExpectedException($"Некорректное значение базы данных: '{dbApp}'");

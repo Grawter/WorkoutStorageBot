@@ -260,7 +260,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             ResultExercise? resultLessThanFinderDate = await db.ResultsExercises.AsNoTracking()
                                                                                 .Where(re =>
                                                                                         exercisesIDs.Contains(re.ExerciseId) &&
-                                                                                        re.DateTime.Date < startUtc)
+                                                                                        re.DateTime < startUtc)
                                                                                 .OrderByDescending(re => re.DateTime)
                                                                                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -269,7 +269,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.SharedBusinessLogic
             ResultExercise? resultDateGreaterThanFinderDate = await db.ResultsExercises.AsNoTracking()
                                                                                        .Where(re =>
                                                                                                exercisesIDs.Contains(re.ExerciseId) &&
-                                                                                               re.DateTime.Date > endUtcExclusive)
+                                                                                               re.DateTime >= endUtcExclusive)
                                                                                        .OrderBy(re => re.DateTime)
                                                                                        .FirstOrDefaultAsync(cancellationToken);
 

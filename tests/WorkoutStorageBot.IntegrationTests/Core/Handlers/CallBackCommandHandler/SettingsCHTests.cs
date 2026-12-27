@@ -21,7 +21,7 @@ using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
 using WorkoutStorageBot.Model.Interfaces;
-using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
 
@@ -79,7 +79,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
             {
                 DB = new DbSettings() 
                 {
-                    Database = "test" 
+                    ConnectionString = "data source=Database"
                 }
             };
 
@@ -419,7 +419,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                 {
                     DB = new DbSettings()
                     {
-                        Database = "test"
+                        ConnectionString = "data source=Database"
                     },
                     AboutBotText = "test1"
                 };
@@ -1820,10 +1820,12 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
                     // Assert
                     entityContext.UsersInformation.Any(x => x.Id == commandHandlerTools.HandlerResult.CurrentUserContext.UserInformation.Id).Should().BeFalse();
 
+                    commandHandlerTools.HandlerResult.IsContextRemoved.Should().BeTrue();
+
                     informationSet.Message.Should().Be("Аккаунт успешно удалён");
                     informationSet.ButtonsSets.Should().Be((ButtonsSet.None, ButtonsSet.None));
 
-                    contextKeeperMock.Verify(x => x.RemoveUserContext(It.IsAny<long>()), Times.Once);
+                    contextKeeperMock.Verify(x => x.RemoveUserContext(It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Once);
                 }
                 else if (domainType == "Cycle")
                 {

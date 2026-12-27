@@ -19,7 +19,7 @@ using WorkoutStorageBot.Model.DTO.HandlerData.Command;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results;
 using WorkoutStorageBot.Model.DTO.HandlerData.Results.UpdateInfo;
 using WorkoutStorageBot.Model.DTO.InformationSetForSend;
-using WorkoutStorageBot.UnitTests.Helpers;
+using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 
 namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandler
@@ -34,7 +34,7 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
         private readonly Mock<ILimitsKeeper> limitsKeeperMock;
 
         private readonly Mock<IBotResponseSender> botResponseSenderMock;
-
+        private readonly ConfigurationManager configurationManager;
         private readonly CommandHandlerTools commandHandlerTools;
 
         private readonly int direction;
@@ -60,11 +60,11 @@ namespace WorkoutStorageBot.IntegrationTests.Core.Handlers.CallBackCommandHandle
 
             ConfigurationData configurationData = new ConfigurationData()
             {
-                DB = new DbSettings() { Database = "test" },
+                DB = new DbSettings() { ConnectionString = "data source=Database" },
                 Bot = new BotSettings() { Token = "1" }
             };
 
-            ConfigurationManager configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
+            configurationManager = new ConfigurationManager(configurationManagerLoggerMock.Object, configurationData);
 
             DTOUserInformation DTOCurrentUser = entityContext.UsersInformation.First().ToDTOUserInformation();
 
@@ -419,7 +419,7 @@ TestLog2
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
             int countActiveSessions = 2;
-            contextKeeperMock.Setup(x => x.UserContextsCount).Returns(countActiveSessions);
+            contextKeeperMock.Setup(x => x.GetUserContextsCount(It.IsAny<CancellationToken>())).ReturnsAsync(countActiveSessions);
 
             CallBackCHTools callBackCHTools = new CallBackCHTools() 
             { 
@@ -602,10 +602,10 @@ TestLog2
         }
 
         [Fact]
-        public async Task GetInformationSet_WithShowStartConfiguration_ShouldReturnExpectedIInformationSet()
+        public async Task GetInformationSet_WithShowStartedConfiguration_ShouldReturnExpectedIInformationSet()
         {
             // Arrange
-            string subDirection = "ShowStartConfiguration";
+            string subDirection = "ShowStartedConfiguration";
 
             CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
 
@@ -614,7 +614,67 @@ TestLog2
                 CallbackQueryParser = callbackQueryParser, 
                 HandlerResult = commandHandlerTools.HandlerResult 
             };
-            
+
+            // Act
+            await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
+
+            // Assert
+            CurrentUserContext.Navigation.QueryFrom.Should().Be(QueryFrom.NoMatter);
+            CurrentUserContext.Navigation.MessageNavigationTarget.Should().Be(MessageNavigationTarget.Default);
+
+            commandHandlerTools.HandlerResult.IsNeedSendResponse.Should().BeTrue();
+
+            InformationSet.Message.Should().Be(@"Стартовая настройка:
+{
+  ""App"": {
+    ""Mode"": 0
+  },
+  ""DB"": {
+    ""EnsureCreated"": false,
+    ""Provider"": 0,
+    ""ConnectionString"": ""data source=Database""
+  },
+  ""Redis"": null,
+  ""Bot"": {
+    ""Token"": ""******"",
+    ""WhiteListIsEnable"": false,
+    ""OwnersChatIDs"": [],
+    ""SlidingExpirationLocalCache"": 0,
+    ""IsNeedLimits"": false,
+    ""IsSupportOnlyKnownTypes"": false
+  },
+  ""Notifications"": {
+    ""NotifyOwnersAboutCriticalErrors"": false,
+    ""NotifyOwnersAboutRuntimeErrors"": false
+  },
+  ""AboutBotText"": null
+}
+======================
+
+Выберите интересующее действие
+");
+            InformationSet.ButtonsSets.Should().Be((ButtonsSet.Admin, ButtonsSet.Main));
+            InformationSet.ParseMode.Should().Be(ParseMode.Html);
+            InformationSet.AdditionalParameters.Should().BeNull();
+        }
+
+        [Fact]
+        public async Task GetInformationSet_WithShowCurrentConfiguration_ShouldReturnExpectedIInformationSet()
+        {
+            // Arrange
+            string subDirection = "ShowCurrentConfiguration";
+
+            CallbackQueryParser callbackQueryParser = new CallbackQueryParser($"{direction}|{subDirection}|DomainType|CallBackId");
+
+            CallBackCHTools callBackCHTools = new CallBackCHTools()
+            {
+                CallbackQueryParser = callbackQueryParser,
+                HandlerResult = commandHandlerTools.HandlerResult
+            };
+
+            await configurationManager.SetIsNeedLimits(true, TestContext.Current.CancellationToken);
+            await configurationManager.SetWhiteListIsEnable(true, TestContext.Current.CancellationToken);
+
             // Act
             await adminCH.Process(callBackCHTools, TestContext.Current.CancellationToken);
 
@@ -626,20 +686,21 @@ TestLog2
 
             InformationSet.Message.Should().Be(@"Текущая настройка:
 {
+  ""App"": {
+    ""Mode"": 0
+  },
   ""DB"": {
     ""EnsureCreated"": false,
-    ""Server"": null,
-    ""Database"": ""test"",
-    ""UserName"": ""******"",
-    ""Password"": ""******"",
-    ""ConnectionString"": ""Data Source= test""
+    ""Provider"": 0,
+    ""ConnectionString"": ""data source=Database""
   },
+  ""Redis"": null,
   ""Bot"": {
     ""Token"": ""******"",
-    ""WhiteListIsEnable"": false,
+    ""WhiteListIsEnable"": true,
     ""OwnersChatIDs"": [],
-    ""IsNeedCacheContext"": false,
-    ""IsNeedLimits"": false,
+    ""SlidingExpirationLocalCache"": 0,
+    ""IsNeedLimits"": true,
     ""IsSupportOnlyKnownTypes"": false
   },
   ""Notifications"": {
@@ -685,7 +746,8 @@ TestLog2
 
 Выберите интересующее действие
 ");
-            limitsKeeperMock.Object.IsNeedLimits.Should().BeFalse();
+            bool isNeedLimits = await limitsKeeperMock.Object.GetIsNeedLimits(TestContext.Current.CancellationToken);
+            isNeedLimits.Should().BeFalse();
 
             InformationSet.ButtonsSets.Should().Be((ButtonsSet.Admin, ButtonsSet.Main));
             InformationSet.ParseMode.Should().Be(ParseMode.Html);

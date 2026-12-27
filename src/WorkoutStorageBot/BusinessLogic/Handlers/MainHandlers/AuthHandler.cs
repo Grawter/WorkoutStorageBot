@@ -85,11 +85,11 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
         private async Task<(UserContext? userContext, bool isNewContext)> TryGetOrCreateContext(User user, CancellationToken cancellationToken)
         {
-            UserContext? userContext = this.contextKeeper.GetUserContext(user.Id);
+            UserContext? userContext = await this.contextKeeper.GetUserContext(user.Id, cancellationToken);
 
             if (userContext == null)
                 return (await TryCreateNewContext(user, cancellationToken), true);
-            else if (this.accessChecker.UserHasAccess(userContext.UserInformation))
+            else if (await this.accessChecker.UserHasAccess(userContext.UserInformation, cancellationToken))
                 return (userContext, false);
             else
                 return (null, false);
@@ -99,7 +99,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
         {
             UserInformation? userInformation = await GetOrTryCreateNewUserInformation(user, cancellationToken);
 
-            if (userInformation == null || !this.accessChecker.UserHasAccess(userInformation))
+            if (userInformation == null || !await this.accessChecker.UserHasAccess(userInformation, cancellationToken))
                 return null;
 
             Roles currentRoles = this.accessChecker.GetUserRoles(userInformation);
@@ -108,7 +108,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
 
             UserContext userContext = new UserContext(DTOCurrentUser, currentRoles);
 
-            this.contextKeeper.SetUserContext(user.Id, userContext);
+            await this.contextKeeper.SetUserContext(user.Id, userContext, cancellationToken);
 
             return userContext;
         }
@@ -120,7 +120,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.MainHandlers
             if (userInformation != null)
                 return userInformation;
 
-            if (!accessChecker.WhiteListIsEnable)
+            if (!await accessChecker.GetWhiteListIsEnable(cancellationToken))
             {
                 userInformation = await this.userInformationRepository.CreateNewUserInformation(user, cancellationToken);
 

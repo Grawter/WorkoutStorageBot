@@ -13,5 +13,7 @@ namespace WorkoutStorageBot.Model.DTO.HandlerData.Results
         internal bool IsNeedSendResponse { get; set; }
 
         internal IInformationSet? InformationSet { get; set; }
+
+        internal bool IsContextRemoved { get; set; }
     }
 }

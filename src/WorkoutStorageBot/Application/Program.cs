@@ -3,7 +3,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using NLog;
+using NLog.Config;
 using NLog.Extensions.Hosting;
+using StackExchange.Redis;
 using Telegram.Bot;
 using WorkoutStorageBot.Application.Configuration;
 using WorkoutStorageBot.BusinessLogic.Context.Global.ContextKeeper;
@@ -67,7 +69,10 @@ namespace WorkoutStorageBot.Application
 
             ConfigurationData configurationData = ConfigurationReader.GetConfiguration(appConfigPath);
 
-            LogManager.Setup().LoadConfigurationFromFile(nlogConfigPath);
+            LogConfiguration(nlogConfigPath, configurationData.DB);
+            
+            DbSettings dbSettings = GetDbSettingsCopy(configurationData.DB);
+            RedisSettings? redisSettings = TryGetRedisSettingsCopy(configurationData.Redis);
 
             return Host.CreateDefaultBuilder()
                        .ConfigureLogging(logging =>
@@ -77,9 +82,10 @@ namespace WorkoutStorageBot.Application
                        .UseNLog()
                        .ConfigureServices((context, serviceCollection) =>
                        {
-                           AddStorageDataToolsToDI(serviceCollection, configurationData);
+                           if (configurationData.App.Mode == AppMode.Distributed && !string.IsNullOrWhiteSpace(redisSettings?.ConnectionString))
+                               serviceCollection.AddSingleton<IConnectionMultiplexer>(sp => ConnectionMultiplexer.Connect(redisSettings.ConnectionString));
 
-                           AddConfigurationHelpersToDI(serviceCollection, configurationData);
+                           AddStorageAndConfigurationDataToolsToDI(serviceCollection, configurationData, dbSettings, redisSettings);
 
                            AddCoreLogicToolsToDI(serviceCollection);
 
@@ -94,20 +100,44 @@ namespace WorkoutStorageBot.Application
                        .Build();
         }
 
-        private static void AddStorageDataToolsToDI(IServiceCollection serviceCollection, ConfigurationData configurationData)
+        private static void AddStorageAndConfigurationDataToolsToDI(IServiceCollection serviceCollection,
+                                                                    ConfigurationData configurationData,
+                                                                    DbSettings dbSettings,
+                                                                    RedisSettings? redisSettings)
         {
-            serviceCollection.AddDbContext<EntityContext>(options => options.UseSqlite(configurationData.DB.ConnectionString)
+            serviceCollection.AddDbContext<EntityContext>(options => ConfigureDbProvider(options, dbSettings.Provider, dbSettings.ConnectionString)
                              .EnableSensitiveDataLogging(false));
 
-            serviceCollection.AddSingleton<IContextKeeper>(_ => GetContextKeeper(configurationData.Bot.IsNeedCacheContext));
+            if (configurationData.App.Mode == AppMode.Distributed)
+            {
+                ArgumentNullException.ThrowIfNull(redisSettings);
 
-            serviceCollection.AddSingleton<ILimitsKeeper, DictionaryLimitsKeeper>();
-        }
+                string redisPrefix = redisSettings.Prefix;
+                int redisContextTtlHours = redisSettings.ContextTtlHours;
 
-        private static void AddConfigurationHelpersToDI(IServiceCollection serviceCollection, ConfigurationData configurationData)
-        {
-            serviceCollection.AddSingleton<ConfigurationManager>(sp => new ConfigurationManager(sp.GetRequiredService<ILogger<ConfigurationManager>>(),
-                                                                                                configurationData));
+                serviceCollection.AddSingleton<ConfigurationManager>(sp => new ConfigurationManager(sp.GetRequiredService<ILogger<ConfigurationManager>>(),
+                                                                                                    configurationData,
+                                                                                                    sp.GetRequiredService<IConnectionMultiplexer>(),
+                                                                                                    redisSettings.Prefix));
+
+                serviceCollection.AddSingleton<IContextKeeper>(sp => new RedisContextKeeper(sp.GetRequiredService<IConnectionMultiplexer>(),
+                                                                                            redisPrefix,
+                                                                                            redisContextTtlHours));
+
+                serviceCollection.AddSingleton<ILimitsKeeper>(sp => new RedisLimitsKeeper(sp.GetRequiredService<ConfigurationManager>(),
+                                                                                          sp.GetRequiredService<TimeProvider>(),
+                                                                                          sp.GetRequiredService<IConnectionMultiplexer>(),
+                                                                                          redisPrefix));
+            }
+            else
+            {
+                serviceCollection.AddSingleton<ConfigurationManager>(sp => new ConfigurationManager(sp.GetRequiredService<ILogger<ConfigurationManager>>(),
+                                                                                                    configurationData));
+
+                serviceCollection.AddSingleton<IContextKeeper>(sp => new MemoryCacheContextKeeper(configurationData.Bot.SlidingExpirationLocalCache));
+
+                serviceCollection.AddSingleton<ILimitsKeeper, MemoryCacheLimitsKeeper>();
+            }
 
             serviceCollection.AddSingleton<AccessChecker>();
         }
@@ -163,12 +193,46 @@ namespace WorkoutStorageBot.Application
             serviceCollection.AddScoped<TextMessageCH>();
         }
 
-        private static IContextKeeper GetContextKeeper(bool isNeedCacheMode)
+        private static void LogConfiguration(string nlogConfigPath, DbSettings dbSettings)
         {
-            if (isNeedCacheMode)
-                return new MemoryCacheAdapterContextKeeper();
-            else
-                return new DictionaryAdapterContextKeeper();
+            string providerName = dbSettings.Provider switch
+            {
+                DbProvider.Sqlite => "Sqlite",
+                DbProvider.PostgreSql => "PostgreSql",
+                _ => throw new InvalidOperationException(
+                    $"Неизвестный провайдер БД: {dbSettings.Provider}")
+            };
+
+            GlobalDiagnosticsContext.Set("DbProviderName", providerName);
+
+            GlobalDiagnosticsContext.Set("LogDbConnectionString", dbSettings.ConnectionString);
+
+            LogManager.Configuration = new XmlLoggingConfiguration(nlogConfigPath);
+
+            LogManager.ReconfigExistingLoggers();
         }
+
+        private static DbContextOptionsBuilder ConfigureDbProvider(DbContextOptionsBuilder options, DbProvider dbProvider, string connectionString)
+        {
+            return dbProvider switch
+            {
+                DbProvider.Sqlite => options.UseSqlite(connectionString),
+                DbProvider.PostgreSql => options.UseNpgsql(connectionString),
+                _ => throw new InvalidOperationException($"Неожиданный провайдер БД: {dbProvider}"),
+            };
+        }
+
+        // ConfigurationManager при создании маскирует секреты в том же экземпляре configurationData,
+        // поэтому провайдер и строку подключения фиксируем до построения хоста и резолва зависимостей.
+        // Иначе в PostgreSql-строке Username/Password окажутся заменены на "******".
+        private static DbSettings GetDbSettingsCopy(DbSettings dbSettings)
+            => new DbSettings() { Provider = dbSettings.Provider, ConnectionString = dbSettings.ConnectionString };
+
+        // Redis-настройки фиксируем копией по той же причине:
+        // ConfigurationManager маскирует ConnectionString в том же экземпляре configurationData.Redis
+        private static RedisSettings? TryGetRedisSettingsCopy(RedisSettings? redisSettings)
+            => redisSettings != null
+                ? new RedisSettings() { ConnectionString = redisSettings.ConnectionString, Prefix = redisSettings.Prefix, ContextTtlHours = redisSettings.ContextTtlHours } 
+                : null;
     }
 }

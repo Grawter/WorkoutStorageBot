@@ -1,0 +1,42 @@
+name: bot_pg_docker
+
+services:
+  workoutstoragebot:
+    build:
+      context: .. # На папку выше
+      dockerfile: WorkoutStorageBot/Dockerfile
+    image: workoutstoragebot:latest
+    container_name: workoutstoragebot_container
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      App__Mode: SelfHosted
+      DB__Provider: PostgreSql
+      DB__ConnectionString: Host=postgres;Port=5432;Database=Workout_Storage;Username=${PG_USER:-bot};Password=${PG_PASSWORD:-botpass}
+      DB__EnsureCreated: "True"
+
+  postgres:
+    image: postgres:19
+    pull_policy: always
+    container_name: workoutstorage_postgres
+    restart: on-failure
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: Workout_Storage
+      POSTGRES_USER: ${PG_USER:-bot}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-botpass}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  postgres_data:
+    name: workoutstorage_postgres_data
