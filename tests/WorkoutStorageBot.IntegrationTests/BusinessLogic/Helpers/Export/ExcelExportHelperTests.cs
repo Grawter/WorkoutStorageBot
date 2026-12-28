@@ -1,9 +1,11 @@
 ﻿using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IO;
-using OfficeOpenXml;
+using ClosedXML.Excel;
+using System.Globalization;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.Export;
+using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.TestCommon.Builders;
 using WorkoutStorageModels.AppContext;
 using WorkoutStorageModels.Entities.BusinessLogic;
@@ -28,12 +30,12 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Helpers.Export
             TimeZoneInfo timeZone = TimeZoneInfo.FindSystemTimeZoneById(testUserInformation.TimeZoneId);
 
             // Act
-            RecyclableMemoryStream excelFileStream  = await ExcelExportHelper.GetExcelFile(testUserInformation.ToDTOUserInformation().Cycles, results, 0, timeZone, TestContext.Current.CancellationToken);
+            RecyclableMemoryStream excelFileStream = await ExcelExportHelper.GetExcelFile(testUserInformation.ToDTOUserInformation().Cycles, results, 0, timeZone, TestContext.Current.CancellationToken);
 
-            using ExcelPackage excelPackage = new ExcelPackage(excelFileStream);
+            using XLWorkbook workbook = new XLWorkbook(excelFileStream);
 
             // Assert
-            ExcelRange cells = excelPackage.Workbook.Worksheets[0].Cells;
+            IXLWorksheet worksheet = workbook.Worksheet(1);
 
             #region cycle1 одинаковая дата у упражнений
 
@@ -53,68 +55,68 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Helpers.Export
             Exercise exercise132 = day13.Exercises[1];
             Exercise exercise133 = day13.Exercises[2];
 
-            cells.GetCellValue<string>(3, 0).Should().Be(cycle1.Name);
+            GetCellValue<string>(worksheet, 3, 0).Should().Be(cycle1.Name);
 
-            cells.GetCellValue<string>(4, 0).Should().Be(day11.Name);
-            cells.GetCellValue<string>(4, 12).Should().Be(day12.Name);
-            cells.GetCellValue<string>(4, 24).Should().Be(day13.Name);
+            GetCellValue<string>(worksheet, 4, 0).Should().Be(day11.Name);
+            GetCellValue<string>(worksheet, 4, 12).Should().Be(day12.Name);
+            GetCellValue<string>(worksheet, 4, 24).Should().Be(day13.Name);
 
-            cells.GetCellValue<string>(5, 0).Should().Be(exercise111.Name);
-            cells.GetCellValue<string>(5, 4).Should().Be(exercise112.Name);
-            cells.GetCellValue<string>(5, 8).Should().Be(exercise113.Name);
+            GetCellValue<string>(worksheet, 5, 0).Should().Be(exercise111.Name);
+            GetCellValue<string>(worksheet, 5, 4).Should().Be(exercise112.Name);
+            GetCellValue<string>(worksheet, 5, 8).Should().Be(exercise113.Name);
 
-            cells.GetCellValue<string>(5, 12).Should().Be(exercise121.Name);
-            cells.GetCellValue<string>(5, 16).Should().Be(exercise122.Name);
-            cells.GetCellValue<string>(5, 20).Should().Be(exercise123.Name);
+            GetCellValue<string>(worksheet, 5, 12).Should().Be(exercise121.Name);
+            GetCellValue<string>(worksheet, 5, 16).Should().Be(exercise122.Name);
+            GetCellValue<string>(worksheet, 5, 20).Should().Be(exercise123.Name);
 
-            cells.GetCellValue<string>(5, 24).Should().Be(exercise131.Name);
-            cells.GetCellValue<string>(5, 28).Should().Be(exercise132.Name);
-            cells.GetCellValue<string>(5, 32).Should().Be(exercise133.Name);
+            GetCellValue<string>(worksheet, 5, 24).Should().Be(exercise131.Name);
+            GetCellValue<string>(worksheet, 5, 28).Should().Be(exercise132.Name);
+            GetCellValue<string>(worksheet, 5, 32).Should().Be(exercise133.Name);
 
-            cells.GetCellValue<DateTime>(7, 0).Should().Be(exercise111.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 1).Should().Be(exercise111.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 1).Should().Be(exercise111.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 1).Should().Be(exercise111.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 0).Should().Be(exercise111.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 1).Should().Be(exercise111.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 1).Should().Be(exercise111.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 1).Should().Be(exercise111.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 4).Should().Be(exercise112.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 5).Should().Be(exercise112.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 5).Should().Be(exercise112.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 5).Should().Be(exercise112.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 4).Should().Be(exercise112.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 5).Should().Be(exercise112.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 5).Should().Be(exercise112.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 5).Should().Be(exercise112.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 8).Should().Be(exercise113.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 9).Should().Be(exercise113.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 9).Should().Be(exercise113.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 9).Should().Be(exercise113.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 8).Should().Be(exercise113.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 9).Should().Be(exercise113.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 9).Should().Be(exercise113.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 9).Should().Be(exercise113.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 12).Should().Be(exercise121.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 13).Should().Be(exercise121.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 13).Should().Be(exercise121.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 13).Should().Be(exercise121.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 12).Should().Be(exercise121.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 13).Should().Be(exercise121.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 13).Should().Be(exercise121.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 13).Should().Be(exercise121.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 16).Should().Be(exercise122.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 17).Should().Be(exercise122.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 17).Should().Be(exercise122.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 17).Should().Be(exercise122.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 16).Should().Be(exercise122.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 17).Should().Be(exercise122.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 17).Should().Be(exercise122.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 17).Should().Be(exercise122.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 20).Should().Be(exercise123.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 21).Should().Be(exercise123.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 21).Should().Be(exercise123.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 21).Should().Be(exercise123.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 20).Should().Be(exercise123.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 21).Should().Be(exercise123.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 21).Should().Be(exercise123.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 21).Should().Be(exercise123.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 24).Should().Be(exercise131.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 25).Should().Be(exercise131.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 25).Should().Be(exercise131.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 25).Should().Be(exercise131.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 24).Should().Be(exercise131.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 25).Should().Be(exercise131.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 25).Should().Be(exercise131.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 25).Should().Be(exercise131.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 28).Should().Be(exercise132.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 29).Should().Be(exercise132.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 29).Should().Be(exercise132.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 29).Should().Be(exercise132.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 28).Should().Be(exercise132.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 29).Should().Be(exercise132.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 29).Should().Be(exercise132.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 29).Should().Be(exercise132.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(7, 32).Should().Be(exercise133.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(7, 33).Should().Be(exercise133.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(8, 33).Should().Be(exercise133.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(9, 33).Should().Be(exercise133.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 7, 32).Should().Be(exercise133.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 7, 33).Should().Be(exercise133.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 8, 33).Should().Be(exercise133.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 9, 33).Should().Be(exercise133.ResultsExercise[2].Count);
 
             #endregion
 
@@ -136,68 +138,68 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Helpers.Export
             Exercise exercise232 = day23.Exercises[1];
             Exercise exercise233 = day23.Exercises[2];
 
-            cells.GetCellValue<string>(13, 0).Should().Be(cycle2.Name);
+            GetCellValue<string>(worksheet, 13, 0).Should().Be(cycle2.Name);
 
-            cells.GetCellValue<string>(14, 0).Should().Be(day21.Name);
-            cells.GetCellValue<string>(14, 12).Should().Be(day22.Name);
-            cells.GetCellValue<string>(14, 24).Should().Be(day23.Name);
+            GetCellValue<string>(worksheet, 14, 0).Should().Be(day21.Name);
+            GetCellValue<string>(worksheet, 14, 12).Should().Be(day22.Name);
+            GetCellValue<string>(worksheet, 14, 24).Should().Be(day23.Name);
 
-            cells.GetCellValue<string>(15, 0).Should().Be(exercise211.Name);
-            cells.GetCellValue<string>(15, 4).Should().Be(exercise212.Name);
-            cells.GetCellValue<string>(15, 8).Should().Be(exercise213.Name);
+            GetCellValue<string>(worksheet, 15, 0).Should().Be(exercise211.Name);
+            GetCellValue<string>(worksheet, 15, 4).Should().Be(exercise212.Name);
+            GetCellValue<string>(worksheet, 15, 8).Should().Be(exercise213.Name);
 
-            cells.GetCellValue<string>(15, 12).Should().Be(exercise221.Name);
-            cells.GetCellValue<string>(15, 16).Should().Be(exercise222.Name);
-            cells.GetCellValue<string>(15, 20).Should().Be(exercise223.Name);
+            GetCellValue<string>(worksheet, 15, 12).Should().Be(exercise221.Name);
+            GetCellValue<string>(worksheet, 15, 16).Should().Be(exercise222.Name);
+            GetCellValue<string>(worksheet, 15, 20).Should().Be(exercise223.Name);
 
-            cells.GetCellValue<string>(15, 24).Should().Be(exercise231.Name);
-            cells.GetCellValue<string>(15, 28).Should().Be(exercise232.Name);
-            cells.GetCellValue<string>(15, 32).Should().Be(exercise233.Name);
+            GetCellValue<string>(worksheet, 15, 24).Should().Be(exercise231.Name);
+            GetCellValue<string>(worksheet, 15, 28).Should().Be(exercise232.Name);
+            GetCellValue<string>(worksheet, 15, 32).Should().Be(exercise233.Name);
 
-            cells.GetCellValue<DateTime>(17, 0).Should().Be(exercise211.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 1).Should().Be(exercise211.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 1).Should().Be(exercise211.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 1).Should().Be(exercise211.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 0).Should().Be(exercise211.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 1).Should().Be(exercise211.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 1).Should().Be(exercise211.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 1).Should().Be(exercise211.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 4).Should().Be(exercise212.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 5).Should().Be(exercise212.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 5).Should().Be(exercise212.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 5).Should().Be(exercise212.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 4).Should().Be(exercise212.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 5).Should().Be(exercise212.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 5).Should().Be(exercise212.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 5).Should().Be(exercise212.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 8).Should().Be(exercise213.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 9).Should().Be(exercise213.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 9).Should().Be(exercise213.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 9).Should().Be(exercise213.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 8).Should().Be(exercise213.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 9).Should().Be(exercise213.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 9).Should().Be(exercise213.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 9).Should().Be(exercise213.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 12).Should().Be(exercise221.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 13).Should().Be(exercise221.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 13).Should().Be(exercise221.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 13).Should().Be(exercise221.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 12).Should().Be(exercise221.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 13).Should().Be(exercise221.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 13).Should().Be(exercise221.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 13).Should().Be(exercise221.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 16).Should().Be(exercise222.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 17).Should().Be(exercise222.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 17).Should().Be(exercise222.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 17).Should().Be(exercise222.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 16).Should().Be(exercise222.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 17).Should().Be(exercise222.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 17).Should().Be(exercise222.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 17).Should().Be(exercise222.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 20).Should().Be(exercise223.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 21).Should().Be(exercise223.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 21).Should().Be(exercise223.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 21).Should().Be(exercise223.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 20).Should().Be(exercise223.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 21).Should().Be(exercise223.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 21).Should().Be(exercise223.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 21).Should().Be(exercise223.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 24).Should().Be(exercise231.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 25).Should().Be(exercise231.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 25).Should().Be(exercise231.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 25).Should().Be(exercise231.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 24).Should().Be(exercise231.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 25).Should().Be(exercise231.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 25).Should().Be(exercise231.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 25).Should().Be(exercise231.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 28).Should().Be(exercise232.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 29).Should().Be(exercise232.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 29).Should().Be(exercise232.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 29).Should().Be(exercise232.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 28).Should().Be(exercise232.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 29).Should().Be(exercise232.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 29).Should().Be(exercise232.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 29).Should().Be(exercise232.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(17, 32).Should().Be(exercise233.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(17, 33).Should().Be(exercise233.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(18, 33).Should().Be(exercise233.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(19, 33).Should().Be(exercise233.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 17, 32).Should().Be(exercise233.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 17, 33).Should().Be(exercise233.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 18, 33).Should().Be(exercise233.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 19, 33).Should().Be(exercise233.ResultsExercise[2].Count);
 
             #endregion
 
@@ -219,86 +221,106 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Helpers.Export
             Exercise exercise332 = day33.Exercises[1];
             Exercise exercise333 = day33.Exercises[2];
 
-            cells.GetCellValue<string>(23, 0).Should().Be(cycle3.Name);
+            GetCellValue<string>(worksheet, 23, 0).Should().Be(cycle3.Name);
 
-            cells.GetCellValue<string>(24, 0).Should().Be(day31.Name);
-            cells.GetCellValue<string>(24, 12).Should().Be(day32.Name);
-            cells.GetCellValue<string>(24, 24).Should().Be(day33.Name);
+            GetCellValue<string>(worksheet, 24, 0).Should().Be(day31.Name);
+            GetCellValue<string>(worksheet, 24, 12).Should().Be(day32.Name);
+            GetCellValue<string>(worksheet, 24, 24).Should().Be(day33.Name);
 
-            cells.GetCellValue<string>(25, 0).Should().Be(exercise311.Name);
-            cells.GetCellValue<string>(25, 4).Should().Be(exercise312.Name);
-            cells.GetCellValue<string>(25, 8).Should().Be(exercise313.Name);
+            GetCellValue<string>(worksheet, 25, 0).Should().Be(exercise311.Name);
+            GetCellValue<string>(worksheet, 25, 4).Should().Be(exercise312.Name);
+            GetCellValue<string>(worksheet, 25, 8).Should().Be(exercise313.Name);
 
-            cells.GetCellValue<string>(25, 12).Should().Be(exercise321.Name);
-            cells.GetCellValue<string>(25, 16).Should().Be(exercise322.Name);
-            cells.GetCellValue<string>(25, 20).Should().Be(exercise323.Name);
+            GetCellValue<string>(worksheet, 25, 12).Should().Be(exercise321.Name);
+            GetCellValue<string>(worksheet, 25, 16).Should().Be(exercise322.Name);
+            GetCellValue<string>(worksheet, 25, 20).Should().Be(exercise323.Name);
 
-            cells.GetCellValue<string>(25, 24).Should().Be(exercise331.Name);
-            cells.GetCellValue<string>(25, 28).Should().Be(exercise332.Name);
-            cells.GetCellValue<string>(25, 32).Should().Be(exercise333.Name);
+            GetCellValue<string>(worksheet, 25, 24).Should().Be(exercise331.Name);
+            GetCellValue<string>(worksheet, 25, 28).Should().Be(exercise332.Name);
+            GetCellValue<string>(worksheet, 25, 32).Should().Be(exercise333.Name);
 
-            cells.GetCellValue<DateTime>(27, 0).Should().Be(exercise311.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 1).Should().Be(exercise311.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 0).Should().Be(exercise311.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 1).Should().Be(exercise311.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 0).Should().Be(exercise311.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 1).Should().Be(exercise311.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 0).Should().Be(exercise311.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 1).Should().Be(exercise311.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 0).Should().Be(exercise311.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 1).Should().Be(exercise311.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 0).Should().Be(exercise311.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 1).Should().Be(exercise311.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 4).Should().Be(exercise312.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 5).Should().Be(exercise312.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 4).Should().Be(exercise312.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 5).Should().Be(exercise312.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 4).Should().Be(exercise312.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 5).Should().Be(exercise312.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 4).Should().Be(exercise312.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 5).Should().Be(exercise312.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 4).Should().Be(exercise312.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 5).Should().Be(exercise312.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 4).Should().Be(exercise312.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 5).Should().Be(exercise312.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 8).Should().Be(exercise313.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 9).Should().Be(exercise313.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 8).Should().Be(exercise313.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 9).Should().Be(exercise313.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 8).Should().Be(exercise313.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 9).Should().Be(exercise313.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 8).Should().Be(exercise313.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 9).Should().Be(exercise313.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 8).Should().Be(exercise313.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 9).Should().Be(exercise313.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 8).Should().Be(exercise313.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 9).Should().Be(exercise313.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 12).Should().Be(exercise321.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 13).Should().Be(exercise321.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 12).Should().Be(exercise321.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 13).Should().Be(exercise321.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 12).Should().Be(exercise321.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 13).Should().Be(exercise321.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 12).Should().Be(exercise321.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 13).Should().Be(exercise321.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 12).Should().Be(exercise321.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 13).Should().Be(exercise321.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 12).Should().Be(exercise321.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 13).Should().Be(exercise321.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 16).Should().Be(exercise322.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 17).Should().Be(exercise322.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 16).Should().Be(exercise322.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 17).Should().Be(exercise322.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 16).Should().Be(exercise322.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 17).Should().Be(exercise322.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 16).Should().Be(exercise322.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 17).Should().Be(exercise322.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 16).Should().Be(exercise322.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 17).Should().Be(exercise322.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 16).Should().Be(exercise322.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 17).Should().Be(exercise322.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 20).Should().Be(exercise323.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 21).Should().Be(exercise323.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 20).Should().Be(exercise323.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 21).Should().Be(exercise323.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 20).Should().Be(exercise323.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 21).Should().Be(exercise323.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 20).Should().Be(exercise323.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 21).Should().Be(exercise323.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 20).Should().Be(exercise323.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 21).Should().Be(exercise323.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 20).Should().Be(exercise323.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 21).Should().Be(exercise323.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 24).Should().Be(exercise331.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 25).Should().Be(exercise331.ResultsExercise[0].Count);
-            cells.GetCellValue<int>(28, 25).Should().Be(exercise331.ResultsExercise[1].Count);
-            cells.GetCellValue<int>(29, 25).Should().Be(exercise331.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 24).Should().Be(exercise331.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 25).Should().Be(exercise331.ResultsExercise[0].Count);
+            GetCellValue<int>(worksheet, 28, 25).Should().Be(exercise331.ResultsExercise[1].Count);
+            GetCellValue<int>(worksheet, 29, 25).Should().Be(exercise331.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 28).Should().Be(exercise332.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 29).Should().Be(exercise332.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 28).Should().Be(exercise332.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 29).Should().Be(exercise332.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 28).Should().Be(exercise332.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 29).Should().Be(exercise332.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 28).Should().Be(exercise332.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 29).Should().Be(exercise332.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 28).Should().Be(exercise332.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 29).Should().Be(exercise332.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 28).Should().Be(exercise332.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 29).Should().Be(exercise332.ResultsExercise[2].Count);
 
-            cells.GetCellValue<DateTime>(27, 32).Should().Be(exercise333.ResultsExercise[0].DateTime.Date);
-            cells.GetCellValue<int>(27, 33).Should().Be(exercise333.ResultsExercise[0].Count);
-            cells.GetCellValue<DateTime>(28, 32).Should().Be(exercise333.ResultsExercise[1].DateTime.Date);
-            cells.GetCellValue<int>(28, 33).Should().Be(exercise333.ResultsExercise[1].Count);
-            cells.GetCellValue<DateTime>(29, 32).Should().Be(exercise333.ResultsExercise[2].DateTime.Date);
-            cells.GetCellValue<int>(29, 33).Should().Be(exercise333.ResultsExercise[2].Count);
+            GetCellValue<DateTime>(worksheet, 27, 32).Should().Be(exercise333.ResultsExercise[0].DateTime.Date);
+            GetCellValue<int>(worksheet, 27, 33).Should().Be(exercise333.ResultsExercise[0].Count);
+            GetCellValue<DateTime>(worksheet, 28, 32).Should().Be(exercise333.ResultsExercise[1].DateTime.Date);
+            GetCellValue<int>(worksheet, 28, 33).Should().Be(exercise333.ResultsExercise[1].Count);
+            GetCellValue<DateTime>(worksheet, 29, 32).Should().Be(exercise333.ResultsExercise[2].DateTime.Date);
+            GetCellValue<int>(worksheet, 29, 33).Should().Be(exercise333.ResultsExercise[2].Count);
 
             #endregion
+        }
+
+        private static T GetCellValue<T>(IXLWorksheet worksheet, int row, int col)
+        {
+            IXLCell cell = worksheet.Cell(row + 1, col + 1);
+
+            if (cell.IsEmpty())
+                return default!;
+
+            if (typeof(T) == typeof(DateTime) && cell.Value.IsText)
+            {
+                if (DateTime.TryParseExact(cell.GetString(),
+                        CommonConsts.Common.DateFormat,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out DateTime parsed))
+                    return (T)(object)parsed;
+            }
+
+            return cell.GetValue<T>();
         }
 
         private async Task<UserInformation> GetUserInformationWithCycles(EntityContext entityContext)
@@ -426,8 +448,6 @@ namespace WorkoutStorageBot.IntegrationTests.BusinessLogic.Helpers.Export
 
             await entityContext.UsersInformation.AddAsync(userInformation, TestContext.Current.CancellationToken);
 
-            // Сохраняем один раз — EF вставит граф в правильном порядке
-            // и проставит сгенерированные ключи (Exercise.Id, Day.Id, Cycle.Id, UserInformation.Id).
             await entityContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
             return userInformation;

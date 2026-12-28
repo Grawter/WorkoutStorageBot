@@ -1,14 +1,13 @@
-﻿using Microsoft.IO;
-using OfficeOpenXml;
-using OfficeOpenXml.Style;
+﻿using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IO;
 using System.Drawing;
 using WorkoutStorageBot.BusinessLogic.Extensions;
 using WorkoutStorageBot.BusinessLogic.Helpers.Stream;
-using WorkoutStorageBot.Model.DTO.BusinessLogic;
-using WorkoutStorageModels.Entities.BusinessLogic;
-using Microsoft.EntityFrameworkCore;
 using WorkoutStorageBot.Consts;
 using WorkoutStorageBot.Core.Helpers;
+using WorkoutStorageBot.Model.DTO.BusinessLogic;
+using WorkoutStorageModels.Entities.BusinessLogic;
 
 namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
 {
@@ -20,8 +19,6 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                                                                         TimeZoneInfo timeZone,
                                                                         CancellationToken cancellationToken)
         {
-            SetLicense();
-
             DateTime filterDateTime = await CommonExportHelper.GetFilterDateTime(monthFilterPeriod, allUserResultsExercises, timeZone, cancellationToken);
             IQueryable<ResultExercise> resultExercisesByFilterData = CommonExportHelper.GetResultExercisesByFilterDate(allUserResultsExercises, filterDateTime);
 
@@ -32,11 +29,9 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
 
             RecyclableMemoryStream recyclableMemoryStream = StreamHelper.RecyclableMSManager.GetStream();
 
-            using (ExcelPackage excelPackage = new ExcelPackage())
+            using (XLWorkbook workbook = new XLWorkbook())
             {
-                ExcelWorksheet mainSheet = excelPackage.Workbook.Worksheets.Add("Workout");
-
-                ExcelRange cells = mainSheet.Cells;
+                IXLWorksheet mainSheet = workbook.AddWorksheet("Workout");
 
                 int startPosition = 1;
 
@@ -60,12 +55,12 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                                 : "Тренировки, зафиксированные за всё время";
 
                 // informationAboutSelectedPeriod
-                SetStyle(cells[informationAboutSelectedPeriodPoint.Y, informationAboutSelectedPeriodPoint.X,
-                        informationAboutSelectedPeriodPoint.Y, informationAboutSelectedPeriodPoint.X + 7],
+                SetStyle(mainSheet.Range(informationAboutSelectedPeriodPoint.Y, informationAboutSelectedPeriodPoint.X,
+                        informationAboutSelectedPeriodPoint.Y, informationAboutSelectedPeriodPoint.X + 7),
                         needMerge: true,
                         needBorder: true,
                         backgroundCellColor: Color.Azure);
-                cells[informationAboutSelectedPeriodPoint.Y, informationAboutSelectedPeriodPoint.X].Value = informationAboutSelectedPeriod;
+                mainSheet.Cell(informationAboutSelectedPeriodPoint.Y, informationAboutSelectedPeriodPoint.X).Value = informationAboutSelectedPeriod;
 
                 int resultExerciseRowNumber = 0;
 
@@ -75,9 +70,9 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                     {
                         foreach (DTOExercise exercise in day.Exercises)
                         {
-                            SetExerciseName(exercise.Name, exercisePoint, cells);
+                            SetExerciseName(mainSheet, exercise.Name, exercisePoint);
 
-                            SetResultTitle(resultTitlePoint, cells);
+                            SetResultTitle(mainSheet, resultTitlePoint);
 
                             DateTime tempDate = DateTime.MinValue;
 
@@ -88,14 +83,14 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                                 bool isNeedWriteDate = false;
 
                                 DateTime resultLocalDate = TimeHelper.ConvertUtcToUserLocalDateTime(resultExercise.DateTime, timeZone).Date;
-                                
+
                                 if (tempDate != resultLocalDate)
                                 {
                                     tempDate = resultLocalDate;
                                     isNeedWriteDate = true;
                                 }
 
-                                SetResultExercise(++resultExerciseRowNumber, resultExercise, resultLocalDate, resultExercisePoint, cells, isNeedWriteDate);
+                                SetResultExercise(mainSheet, ++resultExerciseRowNumber, resultExercise, resultLocalDate, resultExercisePoint, isNeedWriteDate);
 
                                 // shift to next (row) resultExercisePoint
                                 resultExercisePoint.X = exercisePoint.X;
@@ -124,7 +119,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                         else
                             endDayPoint = new Point(exercisePoint.X - 1, startDayPoint.Y);
 
-                        SetDayName(day.Name, startDayPoint, endDayPoint, cells);
+                        SetDayName(mainSheet, day.Name, startDayPoint, endDayPoint);
 
                         // shift to next day
                         startDayPoint.X = endDayPoint.X + 1;
@@ -132,7 +127,7 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
 
                     // calculate endCyclePoint
                     endCyclePoint = new Point(endDayPoint.X, startCyclePoint.Y);
-                    SetCycleName(cycle.Name, startCyclePoint, endCyclePoint, cells);
+                    SetCycleName(mainSheet, cycle.Name, startCyclePoint, endCyclePoint);
 
                     // shift to next cycle
                     newCyclePointY = maxResultExercisePointY + 3;
@@ -146,9 +141,10 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
                     resultExercisePoint = new Point(startPosition, resultTitlePoint.Y + 1);
                 }
 
-                cells.AutoFitColumns();
+                mainSheet.ColumnsUsed().AdjustToContents();
 
-                await excelPackage.SaveAsAsync(recyclableMemoryStream, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                workbook.SaveAs(recyclableMemoryStream);
 
                 if (recyclableMemoryStream.CanSeek && recyclableMemoryStream.Position != 0)
                     recyclableMemoryStream.Position = 0;
@@ -157,93 +153,105 @@ namespace WorkoutStorageBot.BusinessLogic.Helpers.Export
             }
         }
 
-        private static void SetLicense()
-        {
-            ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
-        }
-
-        private static void SetExerciseName(string exerciseName, Point exercisePoint, ExcelRange cells)
+        private static void SetExerciseName(IXLWorksheet worksheet, string exerciseName, Point exercisePoint)
         {
             Point endExercisePoint = new Point(exercisePoint.X + 3, exercisePoint.Y);
 
-            SetStyle(cells[exercisePoint.Y, exercisePoint.X, endExercisePoint.Y, endExercisePoint.X], needMerge: true, needBorder: true, backgroundCellColor: Color.NavajoWhite);
-            cells[exercisePoint.Y, exercisePoint.X].Value = exerciseName;
+            SetStyle(worksheet.Range(exercisePoint.Y, exercisePoint.X, endExercisePoint.Y, endExercisePoint.X), needMerge: true, needBorder: true, backgroundCellColor: Color.NavajoWhite);
+            worksheet.Cell(exercisePoint.Y, exercisePoint.X).Value = exerciseName;
         }
 
-        private static void SetResultTitle(Point resultTitlePoint, ExcelRange cells)
+        private static void SetResultTitle(IXLWorksheet worksheet, Point resultTitlePoint)
         {
-            SetStyle(cells[resultTitlePoint.Y, resultTitlePoint.X], needBorder: true, backgroundCellColor: Color.Salmon);
-            cells[resultTitlePoint.Y, resultTitlePoint.X].Value = "Дата";
+            SetStyle(worksheet.Range(resultTitlePoint.Y, resultTitlePoint.X, resultTitlePoint.Y, resultTitlePoint.X), needBorder: true, backgroundCellColor: Color.Salmon);
+            worksheet.Cell(resultTitlePoint.Y, resultTitlePoint.X).Value = "Дата";
 
             resultTitlePoint.X += 1;
-            SetStyle(cells[resultTitlePoint.Y, resultTitlePoint.X], needBorder: true, backgroundCellColor: Color.SkyBlue);
-            cells[resultTitlePoint.Y, resultTitlePoint.X].Value = "Кол-во";
+            SetStyle(worksheet.Range(resultTitlePoint.Y, resultTitlePoint.X, resultTitlePoint.Y, resultTitlePoint.X), needBorder: true, backgroundCellColor: Color.SkyBlue);
+            worksheet.Cell(resultTitlePoint.Y, resultTitlePoint.X).Value = "Кол-во";
 
             resultTitlePoint.X += 1;
-            SetStyle(cells[resultTitlePoint.Y, resultTitlePoint.X], needBorder: true, backgroundCellColor: Color.DarkSeaGreen);
-            cells[resultTitlePoint.Y, resultTitlePoint.X].Value = "Вес";
+            SetStyle(worksheet.Range(resultTitlePoint.Y, resultTitlePoint.X, resultTitlePoint.Y, resultTitlePoint.X), needBorder: true, backgroundCellColor: Color.DarkSeaGreen);
+            worksheet.Cell(resultTitlePoint.Y, resultTitlePoint.X).Value = "Вес";
 
             resultTitlePoint.X += 1;
-            SetStyle(cells[resultTitlePoint.Y, resultTitlePoint.X], needBorder: true, backgroundCellColor: Color.LightCyan);
-            cells[resultTitlePoint.Y, resultTitlePoint.X].Value = "Свободный рез.";
+            SetStyle(worksheet.Range(resultTitlePoint.Y, resultTitlePoint.X, resultTitlePoint.Y, resultTitlePoint.X), needBorder: true, backgroundCellColor: Color.LightCyan);
+            worksheet.Cell(resultTitlePoint.Y, resultTitlePoint.X).Value = "Свободный рез.";
         }
 
-        private static void SetResultExercise(int rowNumber, DTOResultExercise resultExercise, DateTime resultLocalDate, Point resultExercisePoint, ExcelRange cells, bool isNeedWriteDate = true)
+        private static void SetResultExercise(IXLWorksheet worksheet, int rowNumber, DTOResultExercise resultExercise, DateTime resultLocalDate, Point resultExercisePoint, bool isNeedWriteDate = true)
         {
             Color backgroundCellColor = GetColorForRow(rowNumber);
 
-            SetStyle(cells[resultExercisePoint.Y, resultExercisePoint.X], needBorder: true, needBold: true, backgroundCellColor: Color.Yellow);
+            SetStyle(worksheet.Range(resultExercisePoint.Y, resultExercisePoint.X, resultExercisePoint.Y, resultExercisePoint.X), needBorder: true, needBold: true, backgroundCellColor: Color.Yellow);
             if (isNeedWriteDate)
-                cells[resultExercisePoint.Y, resultExercisePoint.X].Value = resultLocalDate.ToString(CommonConsts.Common.DateFormat);
+                worksheet.Cell(resultExercisePoint.Y, resultExercisePoint.X).Value = resultLocalDate.ToString(CommonConsts.Common.DateFormat);
 
             resultExercisePoint.X += 1;
-            SetStyle(cells[resultExercisePoint.Y, resultExercisePoint.X], needBorder: true, backgroundCellColor: backgroundCellColor);
-            cells[resultExercisePoint.Y, resultExercisePoint.X].Value = resultExercise.Count;
+            SetStyle(worksheet.Range(resultExercisePoint.Y, resultExercisePoint.X, resultExercisePoint.Y, resultExercisePoint.X), needBorder: true, backgroundCellColor: backgroundCellColor);
+            SetCellValue(worksheet.Cell(resultExercisePoint.Y, resultExercisePoint.X), resultExercise.Count);
 
             resultExercisePoint.X += 1;
-            SetStyle(cells[resultExercisePoint.Y, resultExercisePoint.X], needBorder: true, backgroundCellColor: backgroundCellColor);
-            cells[resultExercisePoint.Y, resultExercisePoint.X].Value = resultExercise.Weight;
+            SetStyle(worksheet.Range(resultExercisePoint.Y, resultExercisePoint.X, resultExercisePoint.Y, resultExercisePoint.X), needBorder: true, backgroundCellColor: backgroundCellColor);
+            SetCellValue(worksheet.Cell(resultExercisePoint.Y, resultExercisePoint.X), resultExercise.Weight);
 
             resultExercisePoint.X += 1;
-            SetStyle(cells[resultExercisePoint.Y, resultExercisePoint.X], needBorder: true, needWrapText: true, backgroundCellColor: backgroundCellColor);
-            cells[resultExercisePoint.Y, resultExercisePoint.X].Value = resultExercise.FreeResult;
+            SetStyle(worksheet.Range(resultExercisePoint.Y, resultExercisePoint.X, resultExercisePoint.Y, resultExercisePoint.X), needBorder: true, needWrapText: true, backgroundCellColor: backgroundCellColor);
+            worksheet.Cell(resultExercisePoint.Y, resultExercisePoint.X).Value = resultExercise.FreeResult;
         }
 
-        private static void SetDayName(string dayName, Point startDayPoint, Point endDayPoint, ExcelRange cells)
+        private static void SetDayName(IXLWorksheet worksheet, string dayName, Point startDayPoint, Point endDayPoint)
         {
-            SetStyle(cells[startDayPoint.Y, startDayPoint.X, endDayPoint.Y, endDayPoint.X], needMerge: true, needBorder: true, backgroundCellColor: Color.Gold);
-            cells[startDayPoint.Y, startDayPoint.X].Value = dayName;
+            SetStyle(worksheet.Range(startDayPoint.Y, startDayPoint.X, endDayPoint.Y, endDayPoint.X), needMerge: true, needBorder: true, backgroundCellColor: Color.Gold);
+            worksheet.Cell(startDayPoint.Y, startDayPoint.X).Value = dayName;
         }
 
-        private static void SetCycleName(string cycleName, Point startCyclePoint, Point endCyclePoint, ExcelRange cells)
+        private static void SetCycleName(IXLWorksheet worksheet, string cycleName, Point startCyclePoint, Point endCyclePoint)
         {
-            SetStyle(cells[startCyclePoint.Y, startCyclePoint.X, endCyclePoint.Y, endCyclePoint.X], needMerge: true, needBorder: true, backgroundCellColor: Color.PaleGreen);
-            cells[startCyclePoint.Y, startCyclePoint.X].Value = cycleName;
+            SetStyle(worksheet.Range(startCyclePoint.Y, startCyclePoint.X, endCyclePoint.Y, endCyclePoint.X), needMerge: true, needBorder: true, backgroundCellColor: Color.PaleGreen);
+            worksheet.Cell(startCyclePoint.Y, startCyclePoint.X).Value = cycleName;
         }
 
-        private static void SetStyle(ExcelRange excelRange,
+        private static void SetStyle(IXLRange range,
                                      bool needMerge = false,
                                      bool needBorder = false,
                                      bool needWrapText = false,
                                      bool needBold = false,
                                      Color backgroundCellColor = default,
-                                     ExcelHorizontalAlignment horizontalAlignment = ExcelHorizontalAlignment.Center,
-                                     ExcelVerticalAlignment verticalAlignment = ExcelVerticalAlignment.Center)
+                                     XLAlignmentHorizontalValues horizontalAlignment = XLAlignmentHorizontalValues.Center,
+                                     XLAlignmentVerticalValues verticalAlignment = XLAlignmentVerticalValues.Center)
         {
             if (backgroundCellColor == default)
                 backgroundCellColor = Color.White;
 
-            excelRange.Merge = needMerge;
+            if (needMerge && (range.RowCount() > 1 || range.ColumnCount() > 1))
+                range.Merge();
 
             if (needBorder)
-                excelRange.Style.Border.BorderAround(ExcelBorderStyle.Thin);
+                range.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
 
-            excelRange.Style.VerticalAlignment = verticalAlignment;
-            excelRange.Style.HorizontalAlignment = horizontalAlignment;
-            excelRange.Style.Fill.PatternType = ExcelFillStyle.Solid;
-            excelRange.Style.Fill.BackgroundColor.SetColor(backgroundCellColor);
-            excelRange.Style.WrapText = needWrapText;
-            excelRange.Style.Font.Bold = needBold;
+            range.Style.Alignment.Vertical = verticalAlignment;
+            range.Style.Alignment.Horizontal = horizontalAlignment;
+            range.Style.Fill.PatternType = XLFillPatternValues.Solid;
+            range.Style.Fill.BackgroundColor = XLColor.FromColor(backgroundCellColor);
+            range.Style.Alignment.WrapText = needWrapText;
+            range.Style.Font.Bold = needBold;
+        }
+
+        private static void SetCellValue(IXLCell cell, int? value)
+        {
+            if (value.HasValue)
+                cell.Value = value.Value;
+            else
+                cell.Value = Blank.Value;
+        }
+
+        private static void SetCellValue(IXLCell cell, float? value)
+        {
+            if (value.HasValue)
+                cell.Value = value.Value;
+            else
+                cell.Value = Blank.Value;
         }
 
         private static Color GetColorForRow(int rowNumber)
