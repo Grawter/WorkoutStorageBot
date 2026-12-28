@@ -86,6 +86,7 @@ docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
 · -> — Переход на другую вкладку\
 · => — Продолжение на другой схеме
 
+---
 ### Главное меню
 
 ```mermaid
