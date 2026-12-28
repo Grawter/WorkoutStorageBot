@@ -1,31 +1,31 @@
 # :robot: WorkoutStorageBot
 
-Простой Telegram-бот для записи, хранения и просмотра результатов тренировок
+РџСЂРѕСЃС‚РѕР№ Telegram-Р±РѕС‚ РґР»СЏ Р·Р°РїРёСЃРё, С…СЂР°РЅРµРЅРёСЏ Рё РїСЂРѕСЃРјРѕС‚СЂР° СЂРµР·СѓР»СЊС‚Р°С‚РѕРІ С‚СЂРµРЅРёСЂРѕРІРѕРє
 
-**Читайте на других языках:** **Русский** | [English](README.en.md)
+**Р§РёС‚Р°Р№С‚Рµ РЅР° РґСЂСѓРіРёС… СЏР·С‹РєР°С…:** **Р СѓСЃСЃРєРёР№** | [English](README.en.md)
 
-## :pushpin: Описание
+## :pushpin: РћРїРёСЃР°РЅРёРµ
 
-**WorkoutStorageBot** — умеет:
+**WorkoutStorageBot** вЂ” СѓРјРµРµС‚:
 
-- Хранить результаты тренировок, разбивая их на циклы и дни
-- Показывать последние данные тренировок, а также фильтровать результаты по дням
-- Экспортировать данные тренировок в файлы .xlsx и .json
-- Динамически настраивать циклы, дни, упражнения
+- РҐСЂР°РЅРёС‚СЊ СЂРµР·СѓР»СЊС‚Р°С‚С‹ С‚СЂРµРЅРёСЂРѕРІРѕРє, СЂР°Р·Р±РёРІР°СЏ РёС… РЅР° С†РёРєР»С‹ Рё РґРЅРё
+- РџРѕРєР°Р·С‹РІР°С‚СЊ РїРѕСЃР»РµРґРЅРёРµ РґР°РЅРЅС‹Рµ С‚СЂРµРЅРёСЂРѕРІРѕРє, Р° С‚Р°РєР¶Рµ С„РёР»СЊС‚СЂРѕРІР°С‚СЊ СЂРµР·СѓР»СЊС‚Р°С‚С‹ РїРѕ РґРЅСЏРј
+- Р­РєСЃРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ РґР°РЅРЅС‹Рµ С‚СЂРµРЅРёСЂРѕРІРѕРє РІ С„Р°Р№Р»С‹ .xlsx Рё .json
+- Р”РёРЅР°РјРёС‡РµСЃРєРё РЅР°СЃС‚СЂР°РёРІР°С‚СЊ С†РёРєР»С‹, РґРЅРё, СѓРїСЂР°Р¶РЅРµРЅРёСЏ
 
 ---
 
 ## :rocket: Quick Start
 
-Чтобы быстро запустить бота, следуйте этим шагам:
+Р§С‚РѕР±С‹ Р±С‹СЃС‚СЂРѕ Р·Р°РїСѓСЃС‚РёС‚СЊ Р±РѕС‚Р°, СЃР»РµРґСѓР№С‚Рµ СЌС‚РёРј С€Р°РіР°Рј:
 
-### 1. Клонируйте репозиторий
+### 1. РљР»РѕРЅРёСЂСѓР№С‚Рµ СЂРµРїРѕР·РёС‚РѕСЂРёР№
 
 ```
 git clone https://github.com/Grawter/WorkoutStorageBot.git
 ```
 
-### 2. Заполните стартовую настройку
+### 2. Р—Р°РїРѕР»РЅРёС‚Рµ СЃС‚Р°СЂС‚РѕРІСѓСЋ РЅР°СЃС‚СЂРѕР№РєСѓ
 
 ```
 cd ./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings
@@ -33,7 +33,7 @@ cp TemplateAppSettings.json appsettings.json
 nano appsettings.json
 ```
 
-Укажите токен своего Telegram-бота в Bot->Token
+РЈРєР°Р¶РёС‚Рµ С‚РѕРєРµРЅ СЃРІРѕРµРіРѕ Telegram-Р±РѕС‚Р° РІ Bot->Token
 
 ```
 {
@@ -62,51 +62,395 @@ nano appsettings.json
   }
 }
 ```
-Логгирование осуществляется средствами библиотеки NLOG -> https://github.com/nlog/NLog \
-Можно оставить дефолтное, либо настроить по необходимости /nlog файлы\
-./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings/nlog.* \
+Р›РѕРіРіРёСЂРѕРІР°РЅРёРµ РѕСЃСѓС‰РµСЃС‚РІР»СЏРµС‚СЃСЏ СЃСЂРµРґСЃС‚РІР°РјРё Р±РёР±Р»РёРѕС‚РµРєРё NLOG -> https://github.com/nlog/NLog \
+РњРѕР¶РЅРѕ РѕСЃС‚Р°РІРёС‚СЊ РґРµС„РѕР»С‚РЅРѕРµ, Р»РёР±Рѕ РЅР°СЃС‚СЂРѕРёС‚СЊ РїРѕ РЅРµРѕР±С…РѕРґРёРјРѕСЃС‚Рё /nlog С„Р°Р№Р»С‹\
+./WorkoutStorageBot/src/WorkoutStorageBot/Application/Settings/nlog.*
 
-### 3. Соберите и запустите бота
+### 3. РЎРѕР±РµСЂРёС‚Рµ Рё Р·Р°РїСѓСЃС‚РёС‚Рµ Р±РѕС‚Р°
 
 ```
 cd ../../../docker
 docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
 ```
 
-### 4. Создайте свой первый тренировочный цикл
+### 4. РЎРѕР·РґР°Р№С‚Рµ СЃРІРѕР№ РїРµСЂРІС‹Р№ С‚СЂРµРЅРёСЂРѕРІРѕС‡РЅС‹Р№ С†РёРєР»
 ![til](./CommonResources/DescriptionResources/StartBot.gif)
 
+## :world_map: РљР°СЂС‚Р° РєРЅРѕРїРѕРє
 
-## :world_map: Карта кнопок
-![Описание элементов схемы](./CommonResources/DescriptionResources/ButtonsMap.jpg)
+**Р›РµРіРµРЅРґР°:**\
+В· рџџў вЂ” РљРѕРЅРµС‡РЅРѕРµ РґРµР№СЃС‚РІРёРµ\
+В· рџџЎ вЂ” РќР°Р·Р°Рґ\
+В· рџ”ґ вЂ” Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ\
+В· рџ“‹ вЂ” РЎРїРёСЃРѕРє РґР»СЏ РІС‹Р±РѕСЂР°\
+В· -> вЂ” РџРµСЂРµС…РѕРґ РЅР° РґСЂСѓРіСѓСЋ РІРєР»Р°РґРєСѓ\
+В· => вЂ” РџСЂРѕРґРѕР»Р¶РµРЅРёРµ РЅР° РґСЂСѓРіРѕР№ СЃС…РµРјРµ
 
-## :jigsaw: Полное описание настройки appsettings.json
+### Р“Р»Р°РІРЅРѕРµ РјРµРЅСЋ
+
+```mermaid
+flowchart LR
+
+    subgraph SG_Start ["Р“Р»Р°РІРЅРѕРµ РјРµРЅСЋ"]
+        direction TB
+        S_Workout["РќР°С‡Р°С‚СЊ С‚СЂРµРЅРёСЂРѕРІРєСѓ =>"]
+        S_Settings["РќР°СЃС‚СЂРѕР№РєРё =>"]
+        S_Admin["РђРґРјРёРЅРєР° =>"]
+        S_Workout ~~~ S_Settings ~~~ S_Admin
+    end
+```
+
+### Р‘Р»РѕРє 1. РўСЂРµРЅРёСЂРѕРІРєРё
+
+```mermaid
+flowchart LR
+
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef listNode fill:#e2e3e5,stroke:#6c757d,color:#383d41
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_Workout ["РќР°С‡Р°С‚СЊ С‚СЂРµРЅРёСЂРѕРІРєСѓ"]
+        direction TB
+        W_Last["рџџў РџРѕСЃР»РµРґРЅСЏСЏ С‚СЂРµРЅРёСЂРѕРІРєР°"]
+        W_ByDate["рџџў РќР°Р№С‚Рё С‚СЂРµРЅРёСЂРѕРІРєСѓ РїРѕ РґР°С‚Рµ"]
+        W_DayList["рџ“‹ РЎРїРёСЃРѕРє РґРЅРµР№ РёР· С‚СЂРµРЅРёСЂРѕРІРѕС‡РЅРѕРіРѕ С†РёРєР»Р°"]
+        W_Back["рџџЎ РќР°Р·Р°Рґ"]
+        W_Last ~~~ W_ByDate ~~~ W_DayList ~~~ W_Back
+    end
+
+    subgraph SG_SelectedDay ["Р’С‹Р±СЂР°РЅРЅС‹Р№ РґРµРЅСЊ"]
+        direction TB
+        SD_Find["рџџў РќР°Р№С‚Рё С‚СЂРµРЅРёСЂРѕРІРєСѓ РїРѕ РґР°С‚Рµ"]
+        SD_Exercises["рџ“‹ РЎРїРёСЃРѕРє СѓРїСЂР°Р¶РЅРµРЅРёР№ РґР»СЏ СЌС‚РѕРіРѕ РґРЅСЏ"]
+        SD_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        SD_Back["рџџЎ РќР°Р·Р°Рґ"]
+        SD_Find ~~~ SD_Exercises ~~~ SD_MainMenu ~~~ SD_Back
+    end
+
+    W_DayList --> SG_SelectedDay
+
+    class W_Last,W_ByDate,SD_Find terminal
+    class SD_MainMenu mainMenu
+    class W_Back,SD_Back back
+    class W_DayList,SD_Exercises listNode
+```
+
+### Р‘Р»РѕРє 2. РќР°СЃС‚СЂРѕР№РєРё
+
+```mermaid
+flowchart LR
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+
+    subgraph SG_Settings ["РќР°СЃС‚СЂРѕР№РєРё"]
+        direction TB
+        Set_Cycles["РќР°СЃС‚СЂРѕР№РєР° С‚СЂРµРЅРёСЂРѕРІРѕС‡РЅС‹С… С†РёРєР»РѕРІ =>"]
+        Set_Archive["РђСЂС…РёРІ =>"]
+        Set_Export["Р­РєСЃРїРѕСЂС‚ С‚СЂРµРЅРёСЂРѕРІРѕРє =>"]
+        Set_DeleteAcc["рџџў РЈРґР°Р»РёС‚СЊ СЃРІРѕР№ Р°РєРєР°СѓРЅС‚"]
+        Set_Back["рџџЎ РќР°Р·Р°Рґ"]
+        Set_Cycles ~~~ Set_Archive ~~~ Set_Export ~~~ Set_DeleteAcc ~~~ Set_Back
+    end
+
+    class Set_DeleteAcc terminal
+    class Set_Back back
+```
+
+#### Р‘Р»РѕРє 2.1 РќР°СЃС‚СЂРѕР№РєР° С‚СЂРµРЅРёСЂРѕРІРѕС‡РЅС‹С… С†РёРєР»РѕРІ
+
+```mermaid
+flowchart LR
+
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef listNode fill:#e2e3e5,stroke:#6c757d,color:#383d41
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_CycleSettings ["РќР°СЃС‚СЂРѕР№РєР° С‚СЂРµРЅРёСЂРѕРІРѕС‡РЅС‹С… С†РёРєР»РѕРІ"]
+        direction TB
+        C_Add["рџџў Р”РѕР±Р°РІРёС‚СЊ РЅРѕРІС‹Р№ С†РёРєР»"]
+        C_Existing["РќР°СЃС‚СЂРѕР№РєР° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёС… С†РёРєР»РѕРІ"]
+        C_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        C_Back["рџџЎ РќР°Р·Р°Рґ"]
+        C_Add ~~~ C_Existing ~~~ C_MainMenu ~~~ C_Back
+    end
+
+    subgraph SG_CycleExisting ["РќР°СЃС‚СЂРѕР№РєР° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёС… С†РёРєР»РѕРІ"]
+        direction TB
+        CE_List["рџ“‹ РЎРїРёСЃРѕРє С†РёРєР»РѕРІ"]
+        CE_Back["рџџЎ РќР°Р·Р°Рґ"]
+        CE_List ~~~ CE_Back
+    end
+
+    subgraph SG_CycleSelected ["РќР°СЃС‚СЂРѕР№РєР° РІС‹Р±СЂР°РЅРЅРѕРіРѕ С†РёРєР»Р°"]
+        direction TB
+        CS_Active["рџџў РЎРґРµР»Р°С‚СЊ Р°РєС‚РёРІРЅС‹Рј"]
+        CS_Rename["рџџў РЎРјРµРЅРёС‚СЊ РЅР°Р·РІР°РЅРёРµ"]
+        CS_Archive["рџџў Р”РѕР±Р°РІРёС‚СЊ РІ Р°СЂС…РёРІ"]
+        CS_Delete["рџџў РЈРґР°Р»РёС‚СЊ"]
+        CS_Days["РќР°СЃС‚СЂРѕР№РєР° РґРЅРµР№ =>"]
+        CS_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        CS_Back["рџџЎ РќР°Р·Р°Рґ"]
+        CS_Active ~~~ CS_Rename ~~~ CS_Archive ~~~ CS_Delete ~~~ CS_Days ~~~ CS_MainMenu ~~~ CS_Back
+    end
+
+    C_Existing --> SG_CycleExisting
+    CE_List --> SG_CycleSelected
+
+    class C_Add,CS_Active,CS_Rename,CS_Archive,CS_Delete terminal
+    class C_MainMenu,CS_MainMenu mainMenu
+    class C_Back,CE_Back,CS_Back back
+    class CE_List listNode
+```
+
+##### Р‘Р»РѕРє 2.1.1 РќР°СЃС‚СЂРѕР№РєР° РґРЅРµР№
+
+```mermaid
+flowchart LR
+
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef listNode fill:#e2e3e5,stroke:#6c757d,color:#383d41
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_DaySettings ["РќР°СЃС‚СЂРѕР№РєР° РґРЅРµР№"]
+        direction TB
+        D_Add["рџџў Р”РѕР±Р°РІРёС‚СЊ РЅРѕРІС‹Р№ РґРµРЅСЊ РІ С†РёРєР»"]
+        D_Existing["РќР°СЃС‚СЂРѕР№РєР° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёС… РґРЅРµР№"]
+        D_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        D_Back["рџџЎ РќР°Р·Р°Рґ"]
+        D_Add ~~~ D_Existing ~~~ D_MainMenu ~~~ D_Back
+    end
+
+    subgraph SG_DayExisting ["РќР°СЃС‚СЂРѕР№РєР° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёС… РґРЅРµР№"]
+        direction TB
+        DE_List["рџ“‹ РЎРїРёСЃРѕРє РґРЅРµР№"]
+        DE_Back["рџџЎ РќР°Р·Р°Рґ"]
+        DE_List ~~~ DE_Back
+    end
+
+    subgraph SG_DaySelected ["РќР°СЃС‚СЂРѕР№РєР° РІС‹Р±СЂР°РЅРЅРѕРіРѕ РґРЅСЏ"]
+        direction TB
+        DS_Rename["рџџў РЎРјРµРЅРёС‚СЊ РЅР°Р·РІР°РЅРёРµ"]
+        DS_Move["рџџў РџРµСЂРµРЅРµСЃС‚Рё РґРµРЅСЊ"]
+        DS_Archive["рџџў Р”РѕР±Р°РІРёС‚СЊ РІ Р°СЂС…РёРІ"]
+        DS_Delete["рџџў РЈРґР°Р»РёС‚СЊ"]
+        DS_Exercises["РќР°СЃС‚СЂРѕР№РєР° СѓРїСЂР°Р¶РЅРµРЅРёР№ =>"]
+        DS_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        DS_Back["рџџЎ РќР°Р·Р°Рґ"]
+        DS_Rename ~~~ DS_Move ~~~ DS_Archive ~~~ DS_Delete ~~~ DS_Exercises ~~~ DS_MainMenu ~~~ DS_Back
+    end
+
+    D_Existing --> SG_DayExisting
+    DE_List --> SG_DaySelected
+
+    class D_Add,DS_Rename,DS_Move,DS_Archive,DS_Delete terminal
+    class D_MainMenu,DS_MainMenu mainMenu
+    class D_Back,DE_Back,DS_Back back
+    class DE_List listNode
+```
+
+###### Р‘Р»РѕРє 2.1.1.1 РќР°СЃС‚СЂРѕР№РєР° СѓРїСЂР°Р¶РЅРµРЅРёР№
+
+```mermaid
+flowchart LR
+
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef listNode fill:#e2e3e5,stroke:#6c757d,color:#383d41
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_ExSettings ["РќР°СЃС‚СЂРѕР№РєР° СѓРїСЂР°Р¶РЅРµРЅРёР№"]
+        direction TB
+        E_Add["рџџў Р”РѕР±Р°РІРёС‚СЊ РЅРѕРІС‹Рµ СѓРїСЂР°Р¶РЅРµРЅРёСЏ РІ РґРµРЅСЊ"]
+        E_Existing["РќР°СЃС‚СЂРѕР№РєР° СЃСѓС‰. СѓРїСЂР°Р¶РЅРµРЅРёР№"]
+        E_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        E_Back["рџџЎ РќР°Р·Р°Рґ"]
+        E_Add ~~~ E_Existing ~~~ E_MainMenu ~~~ E_Back
+    end
+
+    subgraph SG_ExExisting ["РќР°СЃС‚СЂРѕР№РєР° СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёС… СѓРїСЂР°Р¶РЅРµРЅРёР№"]
+        direction TB
+        EE_List["рџ“‹ РЎРїРёСЃРѕРє СѓРїСЂР°Р¶РЅРµРЅРёР№"]
+        EE_Back["рџџЎ РќР°Р·Р°Рґ"]
+        EE_List ~~~ EE_Back
+    end
+
+    subgraph SG_ExSelected ["РќР°СЃС‚СЂРѕР№РєР° РІС‹Р±СЂР°РЅРЅРѕРіРѕ СѓРїСЂР°Р¶РЅРµРЅРёСЏ"]
+        direction TB
+        ES_Rename["рџџў РЎРјРµРЅРёС‚СЊ РЅР°Р·РІР°РЅРёРµ"]
+        ES_Type["рџџў РЎРјРµРЅРёС‚СЊ С‚РёРї"]
+        ES_Move["рџџў РџРµСЂРµРЅРµСЃС‚Рё СѓРїСЂР°Р¶РЅРµРЅРёРµ"]
+        ES_Archive["рџџў Р”РѕР±Р°РІРёС‚СЊ РІ Р°СЂС…РёРІ"]
+        ES_Delete["рџџў РЈРґР°Р»РёС‚СЊ"]
+        ES_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        ES_Back["рџџЎ РќР°Р·Р°Рґ"]
+        ES_Rename ~~~ ES_Type ~~~ ES_Move ~~~ ES_Archive ~~~ ES_Delete ~~~ ES_MainMenu ~~~ ES_Back
+    end
+
+    E_Existing --> SG_ExExisting
+    EE_List --> SG_ExSelected
+
+    class E_Add,ES_Rename,ES_Type,ES_Move,ES_Archive,ES_Delete terminal
+    class E_MainMenu,ES_MainMenu mainMenu
+    class E_Back,EE_Back,ES_Back back
+    class EE_List listNode
+```
+
+#### Р‘Р»РѕРє 2.2 РђСЂС…РёРІ
+
+```mermaid
+flowchart LR
+
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef listNode fill:#e2e3e5,stroke:#6c757d,color:#383d41
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_Archive ["РђСЂС…РёРІ"]
+        direction TB
+        Ar_Cycles["РђСЂС…РёРІРёСЂРѕРІР°РЅРЅС‹Рµ С†РёРєР»С‹"]
+        Ar_Days["РђСЂС…РёРІРёСЂРѕРІР°РЅРЅС‹Рµ РґРЅРё"]
+        Ar_Exercises["РђСЂС…РёРІРёСЂРѕРІР°РЅРЅС‹Рµ СѓРїСЂР°Р¶РЅРµРЅРёСЏ"]
+        Ar_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        Ar_Back["рџџЎ РќР°Р·Р°Рґ"]
+        Ar_Cycles ~~~ Ar_Days ~~~ Ar_Exercises ~~~ Ar_MainMenu ~~~ Ar_Back
+    end
+
+    subgraph SG_ArchiveLists ["РђСЂС…РёРІРЅС‹Рµ СЃРїРёСЃРєРё"]
+        direction TB
+        ArL_Cycles["рџ“‹ РЎРїРёСЃРѕРє Р°СЂС…. С†РёРєР»РѕРІ"]
+        ArL_Days["рџ“‹ РЎРїРёСЃРѕРє Р°СЂС…. РґРЅРµР№"]
+        ArL_Exercises["рџ“‹ РЎРїРёСЃРѕРє Р°СЂС…. СѓРїСЂР°Р¶РЅРµРЅРёР№"]
+        ArL_Back["рџџЎ РќР°Р·Р°Рґ"]
+        ArL_Cycles ~~~ ArL_Days ~~~ ArL_Exercises ~~~ ArL_Back
+    end
+
+    Ar_Cycles --> SG_ArchiveLists
+    Ar_Days --> SG_ArchiveLists
+    Ar_Exercises --> SG_ArchiveLists
+
+    class Ar_MainMenu mainMenu
+    class Ar_Back,ArL_Back back
+    class ArL_Cycles,ArL_Days,ArL_Exercises listNode
+```
+
+#### Р‘Р»РѕРє 2.3 Р­РєСЃРїРѕСЂС‚ С‚СЂРµРЅРёСЂРѕРІРѕРє
+
+```mermaid
+flowchart LR
+
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_Export ["Р­РєСЃРїРѕСЂС‚ С‚СЂРµРЅРёСЂРѕРІРѕРє"]
+        direction TB
+        Ex_Excel["Р­РєСЃРїРѕСЂС‚ С‚СЂРµРЅРёСЂРѕРІРѕРє РІ Excel"]
+        Ex_Json["Р­РєСЃРїРѕСЂС‚ С‚СЂРµРЅРёСЂРѕРІРѕРє РІ JSON"]
+        Ex_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        Ex_Back["рџџЎ РќР°Р·Р°Рґ"]
+        Ex_Excel ~~~ Ex_Json ~~~ Ex_MainMenu ~~~ Ex_Back
+    end
+
+    subgraph SG_ExportPeriod ["Р­РєСЃРїРѕСЂС‚ С‚СЂРµРЅРёСЂРѕРІРѕРє РІ Excel/JSON"]
+        direction TB
+        ExP_Month["рџџў РњРµСЃСЏС†"]
+        ExP_Quarter["рџџў РљРІР°СЂС‚Р°Р»"]
+        ExP_HalfYear["рџџў РџРѕР»РіРѕРґР°"]
+        ExP_Year["рџџў Р“РѕРґ"]
+        ExP_AllTime["рџџў Р—Р° РІСЃС‘ РІСЂРµРјСЏ"]
+        ExP_Back["рџџЎ РќР°Р·Р°Рґ"]
+        ExP_Month ~~~ ExP_Quarter ~~~ ExP_HalfYear ~~~ ExP_Year ~~~ ExP_AllTime ~~~ ExP_Back
+    end
+
+    Ex_Excel --> SG_ExportPeriod
+    Ex_Json --> SG_ExportPeriod
+
+    class ExP_Month,ExP_Quarter,ExP_HalfYear,ExP_Year,ExP_AllTime terminal
+    class Ex_MainMenu mainMenu
+    class Ex_Back,ExP_Back back
+```
+
+### Р‘Р»РѕРє 3. РђРґРјРёРЅРёСЃС‚СЂРёСЂРѕРІР°РЅРёРµ
+
+```mermaid
+flowchart LR
+    classDef terminal fill:#d4edda,stroke:#28a745,color:#155724
+    classDef back fill:#fff3cd,stroke:#ffc107,color:#856404
+    classDef mainMenu fill:#f8d7da,stroke:#dc3545,color:#721c24
+
+    subgraph SG_Admin ["РђРґРјРёРЅРєР°"]
+        direction TB
+        A_Logs["Р›РѕРіРё"]
+        A_Users["РђРґРјРёРЅРёСЃС‚СЂРёСЂРѕРІР°РЅРёРµ РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№"]
+        A_StartCfg["рџџў РџРѕРєР°Р·Р°С‚СЊ СЃС‚Р°СЂС‚РѕРІСѓСЋ РЅР°СЃС‚СЂРѕР№РєСѓ"]
+        A_Limits["рџџў РЎРјРµРЅРёС‚СЊ СЂРµР¶РёРј РёСЃРїРѕР»СЊР·РѕРІР°РЅРёСЏ Р»РёРјРёС‚РѕРІ"]
+        A_WhiteList["рџџў РЎРјРµРЅРёС‚СЊ СЂРµР¶РёРј Р‘РµР»РѕРіРѕ СЃРїРёСЃРєР°"]
+        A_Shutdown["рџџў Р’С‹РєР»СЋС‡РёС‚СЊ Р±РѕС‚Р°"]
+        A_Back["рџџЎ РќР°Р·Р°Рґ"]
+        A_Logs ~~~ A_Users ~~~ A_StartCfg ~~~ A_Limits ~~~ A_WhiteList ~~~ A_Shutdown ~~~ A_Back
+    end
+
+    subgraph SG_Logs ["Р›РѕРіРё"]
+        direction TB
+        L_Last["рџџў РџРѕРєР°Р·Р°С‚СЊ РїРѕСЃР»РµРґРЅРёР№ Р»РѕРі"]
+        L_Errors["рџџў РџРѕРєР°Р·Р°С‚СЊ РїРѕСЃР»РµРґРЅРёРµ Р»РѕРіРё РѕС€РёР±РѕРє"]
+        L_ById["рџџў РќР°Р№С‚Рё Р»РѕРі РїРѕ ID"]
+        L_ByEvent["рџџў РќР°Р№С‚Рё Р»РѕРі РїРѕ eventID"]
+        L_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        L_Back["рџџЎ РќР°Р·Р°Рґ"]
+        L_Last ~~~ L_Errors ~~~ L_ById ~~~ L_ByEvent ~~~ L_MainMenu ~~~ L_Back
+    end
+
+    subgraph SG_AdminUsers ["РђРґРјРёРЅРёСЃС‚СЂРёСЂРѕРІР°РЅРёРµ РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№"]
+        direction TB
+        AU_Sessions["рџџў РџРѕРєР°Р·Р°С‚СЊ РєРѕ-РІРѕ Р°РєС‚РёРІРЅС‹С… СЃРµСЃСЃРёР№"]
+        AU_SendUser["рџџў РћС‚РѕСЃР»Р°С‚СЊ СЃРѕРѕР±С‰РµРЅРёРµ РїРѕР»СЊР·РѕРІР°С‚РµР»СЋ"]
+        AU_SendActive["рџџў Р Р°Р·РѕСЃР»Р°С‚СЊ СЃРѕРѕР±С‰РµРЅРёРµ РїРѕ Р°РєС‚РёРІРЅС‹Рј СЃРµСЃСЃРёСЏРј"]
+        AU_SendAll["рџџў Р Р°Р·РѕСЃР»Р°С‚СЊ СЃРѕРѕР±С‰РµРЅРёРµ РІСЃРµРј РїРѕР»СЊР·РѕРІР°С‚РµР»СЏРј"]
+        AU_WLBL["рџџў РЎРјРµРЅРёС‚СЊ white/black list Сѓ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ"]
+        AU_Delete["рџџў РЈРґР°Р»РёС‚СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ"]
+        AU_MainMenu["рџ”ґ Р’РµСЂРЅСѓС‚СЊСЃСЏ Рє РіР»Р°РІРЅРѕРјСѓ РјРµРЅСЋ"]
+        AU_Back["рџџЎ РќР°Р·Р°Рґ"]
+        AU_Sessions ~~~ AU_SendUser ~~~ AU_SendActive ~~~ AU_SendAll ~~~ AU_WLBL ~~~ AU_Delete ~~~ AU_MainMenu ~~~ AU_Back
+    end
+
+    A_Logs --> SG_Logs
+    A_Users --> SG_AdminUsers
+
+    class A_StartCfg,A_Limits,A_WhiteList,A_Shutdown,L_Last,L_Errors,L_ById,L_ByEvent,AU_Sessions,AU_SendUser,AU_SendActive,AU_SendAll,AU_WLBL,AU_Delete terminal
+    class L_MainMenu,AU_MainMenu mainMenu
+    class A_Back,L_Back,AU_Back back
+```
+
+## :jigsaw: РџРѕР»РЅРѕРµ РѕРїРёСЃР°РЅРёРµ РЅР°СЃС‚СЂРѕР№РєРё appsettings.json
 
 ```
 {
-  // Настроить считывание настроек под свои нужды можно в ConfigurationReader -> GetConfiguration
+  // РќР°СЃС‚СЂРѕРёС‚СЊ СЃС‡РёС‚С‹РІР°РЅРёРµ РЅР°СЃС‚СЂРѕРµРє РїРѕРґ СЃРІРѕРё РЅСѓР¶РґС‹ РјРѕР¶РЅРѕ РІ ConfigurationReader -> GetConfiguration
 
   /*
-  Режим работы приложения.
+  Р РµР¶РёРј СЂР°Р±РѕС‚С‹ РїСЂРёР»РѕР¶РµРЅРёСЏ.
 
-  Mode - SelfHosted / Distributed [Необязательно] [По умолчанию - SelfHosted]
-  SelfHosted - кэш/лимиты/глобальные флаги живут в памяти процесса.
-  Distributed - кэш/лимиты/глобальные флаги живут в Redis, БД - только PostgreSql.
-  Любую настройку можно переопределить переменной окружения (разделитель секций — "__"):
-  App__Mode, DB__Provider, DB__ConnectionString, Redis__ConnectionString, Bot__Token и т.д.
+  Mode - SelfHosted / Distributed [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - SelfHosted]
+  SelfHosted - РєСЌС€/Р»РёРјРёС‚С‹/РіР»РѕР±Р°Р»СЊРЅС‹Рµ С„Р»Р°РіРё Р¶РёРІСѓС‚ РІ РїР°РјСЏС‚Рё РїСЂРѕС†РµСЃСЃР°.
+  Distributed - РєСЌС€/Р»РёРјРёС‚С‹/РіР»РѕР±Р°Р»СЊРЅС‹Рµ С„Р»Р°РіРё Р¶РёРІСѓС‚ РІ Redis, Р‘Р” - С‚РѕР»СЊРєРѕ PostgreSql.
+  Р›СЋР±СѓСЋ РЅР°СЃС‚СЂРѕР№РєСѓ РјРѕР¶РЅРѕ РїРµСЂРµРѕРїСЂРµРґРµР»РёС‚СЊ РїРµСЂРµРјРµРЅРЅРѕР№ РѕРєСЂСѓР¶РµРЅРёСЏ (СЂР°Р·РґРµР»РёС‚РµР»СЊ СЃРµРєС†РёР№ вЂ” "__"):
+  App__Mode, DB__Provider, DB__ConnectionString, Redis__ConnectionString, Bot__Token Рё С‚.Рґ.
   */
   "App": {
     "Mode": "SelfHosted"
   },
 
   /*
-  Настройки подключения к БД.
+  РќР°СЃС‚СЂРѕР№РєРё РїРѕРґРєР»СЋС‡РµРЅРёСЏ Рє Р‘Р”.
 
-  EnsureCreated - Требуется ли первичная инициализация БД при старте приложения (Database.EnsureCreated()) [Необязательно] [По умолчанию - False]
-  Provider - Провайдер БД: Sqlite / PostgreSql [Необязательно] [По умолчанию - Sqlite]
-  ConnectionString - Строка подключения в формате провайдера [Обязательно]
+  EnsureCreated - РўСЂРµР±СѓРµС‚СЃСЏ Р»Рё РїРµСЂРІРёС‡РЅР°СЏ РёРЅРёС†РёР°Р»РёР·Р°С†РёСЏ Р‘Р” РїСЂРё СЃС‚Р°СЂС‚Рµ РїСЂРёР»РѕР¶РµРЅРёСЏ (Database.EnsureCreated()) [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - False]
+  Provider - РџСЂРѕРІР°Р№РґРµСЂ Р‘Р”: Sqlite / PostgreSql [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - Sqlite]
+  ConnectionString - РЎС‚СЂРѕРєР° РїРѕРґРєР»СЋС‡РµРЅРёСЏ РІ С„РѕСЂРјР°С‚Рµ РїСЂРѕРІР°Р№РґРµСЂР° [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ]
 
-  После инициализации всех зависимостей секреты внутри ConnectionString будут замаскированы. Подробнее: ConnectionStringCensor
+  РџРѕСЃР»Рµ РёРЅРёС†РёР°Р»РёР·Р°С†РёРё РІСЃРµС… Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№ СЃРµРєСЂРµС‚С‹ РІРЅСѓС‚СЂРё ConnectionString Р±СѓРґСѓС‚ Р·Р°РјР°СЃРєРёСЂРѕРІР°РЅС‹. РџРѕРґСЂРѕР±РЅРµРµ: ConnectionStringCensor
   */
   "DB": {
     "EnsureCreated": "False",
@@ -115,17 +459,17 @@ docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
   },
 
   /*
-  Настройки функциональности бота.
+  РќР°СЃС‚СЂРѕР№РєРё С„СѓРЅРєС†РёРѕРЅР°Р»СЊРЅРѕСЃС‚Рё Р±РѕС‚Р°.
 
-  Token - Токен для управления ботом [Обязательно]
-  WhiteListIsEnable - Нужно ли включать режим белого списка [Обязательно]
-  OwnersChatIDs - Telegram ID админов бота (для доступа к админке) [Обязательно]
-  SlidingExpirationLocalCache - Время жизни локального кэша контекстов (MemoryCacheContextKeeper) в часах без обращений (sliding TTL) [Необязательно] [По умолчанию - 0. Т.е. постоянно]
-  Имеет смысл только в режиме SelfHosted, в Distributed игнорируется.
-  IsNeedLimits - Нужно ли включать режим лимитов. [Необязательно] [По умолчанию - True]
-  IsSupportOnlyKnownTypes - Поддерживать только известные типы обновлений (UpdateType.Message, UpdateType.CallbackQuery). [Необязательно] [По умолчанию - True]
+  Token - РўРѕРєРµРЅ РґР»СЏ СѓРїСЂР°РІР»РµРЅРёСЏ Р±РѕС‚РѕРј [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ]
+  WhiteListIsEnable - РќСѓР¶РЅРѕ Р»Рё РІРєР»СЋС‡Р°С‚СЊ СЂРµР¶РёРј Р±РµР»РѕРіРѕ СЃРїРёСЃРєР° [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ]
+  OwnersChatIDs - Telegram ID Р°РґРјРёРЅРѕРІ Р±РѕС‚Р° (РґР»СЏ РґРѕСЃС‚СѓРїР° Рє Р°РґРјРёРЅРєРµ) [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ]
+  SlidingExpirationLocalCache - Р’СЂРµРјСЏ Р¶РёР·РЅРё Р»РѕРєР°Р»СЊРЅРѕРіРѕ РєСЌС€Р° РєРѕРЅС‚РµРєСЃС‚РѕРІ (MemoryCacheContextKeeper) РІ С‡Р°СЃР°С… Р±РµР· РѕР±СЂР°С‰РµРЅРёР№ (sliding TTL) [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - 0. Рў.Рµ. РїРѕСЃС‚РѕСЏРЅРЅРѕ]
+  РРјРµРµС‚ СЃРјС‹СЃР» С‚РѕР»СЊРєРѕ РІ СЂРµР¶РёРјРµ SelfHosted, РІ Distributed РёРіРЅРѕСЂРёСЂСѓРµС‚СЃСЏ.
+  IsNeedLimits - РќСѓР¶РЅРѕ Р»Рё РІРєР»СЋС‡Р°С‚СЊ СЂРµР¶РёРј Р»РёРјРёС‚РѕРІ. [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - True]
+  IsSupportOnlyKnownTypes - РџРѕРґРґРµСЂР¶РёРІР°С‚СЊ С‚РѕР»СЊРєРѕ РёР·РІРµСЃС‚РЅС‹Рµ С‚РёРїС‹ РѕР±РЅРѕРІР»РµРЅРёР№ (UpdateType.Message, UpdateType.CallbackQuery). [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - True]
 
-  После инициализации всех зависимостей Token будет замаскирован. Подробнее: ConnectionStringCensor.
+  РџРѕСЃР»Рµ РёРЅРёС†РёР°Р»РёР·Р°С†РёРё РІСЃРµС… Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№ Token Р±СѓРґРµС‚ Р·Р°РјР°СЃРєРёСЂРѕРІР°РЅ. РџРѕРґСЂРѕР±РЅРµРµ: ConnectionStringCensor.
   */
   "Bot": {
     "Token": "<Your telegram bot token>",
@@ -137,10 +481,10 @@ docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
   },
 
   /*
-  Настройки уведомлений об операциях.
+  РќР°СЃС‚СЂРѕР№РєРё СѓРІРµРґРѕРјР»РµРЅРёР№ РѕР± РѕРїРµСЂР°С†РёСЏС….
 
-  NotifyOwnersAboutCriticalErrors - Отсылать уведомления админам о критических ошибках в боте [Обязательно]
-  NotifyOwnersAboutRuntimeErrors - Отсылать уведомления админам о некритических ошибках в боте [Обязательно]
+  NotifyOwnersAboutCriticalErrors - РћС‚СЃС‹Р»Р°С‚СЊ СѓРІРµРґРѕРјР»РµРЅРёСЏ Р°РґРјРёРЅР°Рј Рѕ РєСЂРёС‚РёС‡РµСЃРєРёС… РѕС€РёР±РєР°С… РІ Р±РѕС‚Рµ [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ]
+  NotifyOwnersAboutRuntimeErrors - РћС‚СЃС‹Р»Р°С‚СЊ СѓРІРµРґРѕРјР»РµРЅРёСЏ Р°РґРјРёРЅР°Рј Рѕ РЅРµРєСЂРёС‚РёС‡РµСЃРєРёС… РѕС€РёР±РєР°С… РІ Р±РѕС‚Рµ [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ]
   */
   "Notifications": {
     "NotifyOwnersAboutCriticalErrors": "False",
@@ -148,13 +492,13 @@ docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
   },
 
   /*
-  Настройки Redis (обязательны для режима Distributed, в SelfHosted игнорируются).
+  РќР°СЃС‚СЂРѕР№РєРё Redis (РѕР±СЏР·Р°С‚РµР»СЊРЅС‹ РґР»СЏ СЂРµР¶РёРјР° Distributed, РІ SelfHosted РёРіРЅРѕСЂРёСЂСѓСЋС‚СЃСЏ).
 
-  ConnectionString - Строка подключения к Redis в нативном формате StackExchange.Redis [Обязательно для Distributed]
-  Prefix - Префикс ключей в Redis [Необязательно] [По умолчанию - wsb]
-  ContextTtlHours - Время жизни контекста пользователя в часах без обращений (sliding TTL) [Необязательно] [По умолчанию - 0. Т.е. постоянно]
+  ConnectionString - РЎС‚СЂРѕРєР° РїРѕРґРєР»СЋС‡РµРЅРёСЏ Рє Redis РІ РЅР°С‚РёРІРЅРѕРј С„РѕСЂРјР°С‚Рµ StackExchange.Redis [РћР±СЏР·Р°С‚РµР»СЊРЅРѕ РґР»СЏ Distributed]
+  Prefix - РџСЂРµС„РёРєСЃ РєР»СЋС‡РµР№ РІ Redis [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - wsb]
+  ContextTtlHours - Р’СЂРµРјСЏ Р¶РёР·РЅРё РєРѕРЅС‚РµРєСЃС‚Р° РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ РІ С‡Р°СЃР°С… Р±РµР· РѕР±СЂР°С‰РµРЅРёР№ (sliding TTL) [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ] [РџРѕ СѓРјРѕР»С‡Р°РЅРёСЋ - 0. Рў.Рµ. РїРѕСЃС‚РѕСЏРЅРЅРѕ]
 
-  После инициализации всех зависимостей секреты внутри ConnectionString будут замаскированы. Подробнее: ConnectionStringCensor.
+  РџРѕСЃР»Рµ РёРЅРёС†РёР°Р»РёР·Р°С†РёРё РІСЃРµС… Р·Р°РІРёСЃРёРјРѕСЃС‚РµР№ СЃРµРєСЂРµС‚С‹ РІРЅСѓС‚СЂРё ConnectionString Р±СѓРґСѓС‚ Р·Р°РјР°СЃРєРёСЂРѕРІР°РЅС‹. РџРѕРґСЂРѕР±РЅРµРµ: ConnectionStringCensor.
   */
   "Redis": {
     "ConnectionString": "",
@@ -163,26 +507,26 @@ docker compose -f docker-compose.selfhosted_bot-sqlite_docker.yml up
   },
 
   /*
-  AboutBot - Описание, выводимое из меню настройки по кнопке "О боте" [Необязательно]
+  AboutBot - РћРїРёСЃР°РЅРёРµ, РІС‹РІРѕРґРёРјРѕРµ РёР· РјРµРЅСЋ РЅР°СЃС‚СЂРѕР№РєРё РїРѕ РєРЅРѕРїРєРµ "Рћ Р±РѕС‚Рµ" [РќРµРѕР±СЏР·Р°С‚РµР»СЊРЅРѕ]
   */
   "AboutBot": "Some information about <b>bot</b>"
 }
 ```
 
-## :gear: Режимы запуска (Compose)
+## :gear: Р РµР¶РёРјС‹ Р·Р°РїСѓСЃРєР° (Compose)
 
-В папке `docker` лежат несколько сценариев и .env.*.example для на них:
-- **`docker-compose.distributed_bot-infra_external`** — Распределённый режим с указанием строк подключения к уже существующим PG DB и Redis.
-- **`docker-compose.distributed_bot-infra_docker`** — Распределённый режим, PG DB и Redis поднимаются в докере.
-- **`docker-compose.selfhosted_bot-pg_external`** — Автономный режим с кэшем в памяти и указанием строки подключения к уже существующей PG DB.
-- **`docker-compose.selfhosted_bot-pg_docker`** — Автономный режим с кэшем в памяти и PG DB поднятой в докере.
-- **`docker-compose.selfhosted_bot-sqlite_docker`** — Автономный режим с кэшем в памяти и локальной базой данных Sqlite.
+Р’ РїР°РїРєРµ `docker` Р»РµР¶Р°С‚ РЅРµСЃРєРѕР»СЊРєРѕ СЃС†РµРЅР°СЂРёРµРІ Рё .env.*.example РґР»СЏ РЅР° РЅРёС…:
+- **`docker-compose.distributed_bot-infra_external`** вЂ” Р Р°СЃРїСЂРµРґРµР»С‘РЅРЅС‹Р№ СЂРµР¶РёРј СЃ СѓРєР°Р·Р°РЅРёРµРј СЃС‚СЂРѕРє РїРѕРґРєР»СЋС‡РµРЅРёСЏ Рє СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёРј PG DB Рё Redis.
+- **`docker-compose.distributed_bot-infra_docker`** вЂ” Р Р°СЃРїСЂРµРґРµР»С‘РЅРЅС‹Р№ СЂРµР¶РёРј, PG DB Рё Redis РїРѕРґРЅРёРјР°СЋС‚СЃСЏ РІ РґРѕРєРµСЂРµ.
+- **`docker-compose.selfhosted_bot-pg_external`** вЂ” РђРІС‚РѕРЅРѕРјРЅС‹Р№ СЂРµР¶РёРј СЃ РєСЌС€РµРј РІ РїР°РјСЏС‚Рё Рё СѓРєР°Р·Р°РЅРёРµРј СЃС‚СЂРѕРєРё РїРѕРґРєР»СЋС‡РµРЅРёСЏ Рє СѓР¶Рµ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РµР№ PG DB.
+- **`docker-compose.selfhosted_bot-pg_docker`** вЂ” РђРІС‚РѕРЅРѕРјРЅС‹Р№ СЂРµР¶РёРј СЃ РєСЌС€РµРј РІ РїР°РјСЏС‚Рё Рё PG DB РїРѕРґРЅСЏС‚РѕР№ РІ РґРѕРєРµСЂРµ.
+- **`docker-compose.selfhosted_bot-sqlite_docker`** вЂ” РђРІС‚РѕРЅРѕРјРЅС‹Р№ СЂРµР¶РёРј СЃ РєСЌС€РµРј РІ РїР°РјСЏС‚Рё Рё Р»РѕРєР°Р»СЊРЅРѕР№ Р±Р°Р·РѕР№ РґР°РЅРЅС‹С… Sqlite.
 
-Пример запуска распределённого режима:
+РџСЂРёРјРµСЂ Р·Р°РїСѓСЃРєР° СЂР°СЃРїСЂРµРґРµР»С‘РЅРЅРѕРіРѕ СЂРµР¶РёРјР°:
 
 ```
 cd docker
-<Создание и заполнение .env файла по примеру .env.docker-compose.distributed_bot-infra_external.example>
+<РЎРѕР·РґР°РЅРёРµ Рё Р·Р°РїРѕР»РЅРµРЅРёРµ .env С„Р°Р№Р»Р° РїРѕ РїСЂРёРјРµСЂСѓ .env.docker-compose.distributed_bot-infra_external.example>
 docker compose -f docker-compose.distributed_bot-infra_external.yml up
 ```
 
@@ -230,33 +574,33 @@ Enums in Tables:
 | FreeResult = 3   |
 +-------------------+
 ```
-### :clipboard: Описание таблиц
+### :clipboard: РћРїРёСЃР°РЅРёРµ С‚Р°Р±Р»РёС†
 **Domains**
 
-- UserInformation — Профили пользователей
+- UserInformation вЂ” РџСЂРѕС„РёР»Рё РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№
 
-- Cycle — Тренировочные циклы пользователей
+- Cycle вЂ” РўСЂРµРЅРёСЂРѕРІРѕС‡РЅС‹Рµ С†РёРєР»С‹ РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№
 
-- Day — Тренировочные дни внутри цикла
+- Day вЂ” РўСЂРµРЅРёСЂРѕРІРѕС‡РЅС‹Рµ РґРЅРё РІРЅСѓС‚СЂРё С†РёРєР»Р°
 
-- Exercise — Упражнения внутри тренировочного дня
+- Exercise вЂ” РЈРїСЂР°Р¶РЅРµРЅРёСЏ РІРЅСѓС‚СЂРё С‚СЂРµРЅРёСЂРѕРІРѕС‡РЅРѕРіРѕ РґРЅСЏ
 
-- ResultExercise — Результаты выполнения упражнений
+- ResultExercise вЂ” Р РµР·СѓР»СЊС‚Р°С‚С‹ РІС‹РїРѕР»РЅРµРЅРёСЏ СѓРїСЂР°Р¶РЅРµРЅРёР№
 
 **Infrastructure Tables**
 
-- ImportInfo - Хранит историю об импорте доменных сущностей
+- ImportInfo - РҐСЂР°РЅРёС‚ РёСЃС‚РѕСЂРёСЋ РѕР± РёРјРїРѕСЂС‚Рµ РґРѕРјРµРЅРЅС‹С… СЃСѓС‰РЅРѕСЃС‚РµР№
 
-- Log - Таблица логов (инфраструктурная, без FK)
+- Log - РўР°Р±Р»РёС†Р° Р»РѕРіРѕРІ (РёРЅС„СЂР°СЃС‚СЂСѓРєС‚СѓСЂРЅР°СЏ, Р±РµР· FK)
 
-## :toolbox: Дополнительная информация
+## :toolbox: Р”РѕРїРѕР»РЅРёС‚РµР»СЊРЅР°СЏ РёРЅС„РѕСЂРјР°С†РёСЏ
 
-Хранение данных: SQLite / PostgreSQL + EF Core; Redis — для Distributed режима
-- **WorkoutStorageBot** - Обработка логики бота
-- **WorkoutStorageImport** - Утилита для импорта данных тренировок из JSON
-- **WorkoutStorageModels** - Модели
-- **WorkoutStorageBot.UnitTests** - Unit тесты
-- **WorkoutStorageBot.IntegrationTests** - Интеграционные тесты
-- **WorkoutStorageBot.E2ETests** - E2E тесты
-- **WorkoutStorageImport.UnitTests** - Тесты утилты для импорта данных
-- **WorkoutStorageBot.TestCommon** - Общая логика тестов
+РҐСЂР°РЅРµРЅРёРµ РґР°РЅРЅС‹С…: SQLite / PostgreSQL + EF Core; Redis вЂ” РґР»СЏ Distributed СЂРµР¶РёРјР°
+- **WorkoutStorageBot** - РћР±СЂР°Р±РѕС‚РєР° Р»РѕРіРёРєРё Р±РѕС‚Р°
+- **WorkoutStorageImport** - РЈС‚РёР»РёС‚Р° РґР»СЏ РёРјРїРѕСЂС‚Р° РґР°РЅРЅС‹С… С‚СЂРµРЅРёСЂРѕРІРѕРє РёР· JSON
+- **WorkoutStorageModels** - РњРѕРґРµР»Рё
+- **WorkoutStorageBot.UnitTests** - Unit С‚РµСЃС‚С‹
+- **WorkoutStorageBot.IntegrationTests** - РРЅС‚РµРіСЂР°С†РёРѕРЅРЅС‹Рµ С‚РµСЃС‚С‹
+- **WorkoutStorageBot.E2ETests** - E2E С‚РµСЃС‚С‹
+- **WorkoutStorageImport.UnitTests** - РўРµСЃС‚С‹ СѓС‚РёР»С‚С‹ РґР»СЏ РёРјРїРѕСЂС‚Р° РґР°РЅРЅС‹С…
+- **WorkoutStorageBot.TestCommon** - РћР±С‰Р°СЏ Р»РѕРіРёРєР° С‚РµСЃС‚РѕРІ
