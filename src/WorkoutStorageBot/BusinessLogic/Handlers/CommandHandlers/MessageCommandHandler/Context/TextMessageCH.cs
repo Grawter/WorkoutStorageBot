@@ -635,7 +635,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             string userIdentity = parameters[0];
             string text = parameters[1];
 
-            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, false, cancellationToken);
 
             if (user == null)
             {
@@ -714,7 +714,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             string userIdentity = parameters[0];
             string list = parameters[1];
 
-            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, true, cancellationToken);
 
             if (user == null)
             {
@@ -796,7 +796,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             string userIdentity = parameters[0];
             bool disabled = bool.Parse(parameters[1]);
 
-            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, false, cancellationToken);
 
             if (user == null)
             {
@@ -836,7 +836,7 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
                 return informationSet;
             }
 
-            UserInformation? user = await TryGetUser(userIdentity, cancellationToken);
+            UserInformation? user = await TryGetUser(userIdentity, true, cancellationToken);
 
             if (user == null)
                 return GetInformationSetIfUserNotFound(userIdentity);
@@ -926,10 +926,23 @@ namespace WorkoutStorageBot.BusinessLogic.Handlers.CommandHandlers.MessageComman
             return informationSet;
         }
 
-        private async Task<UserInformation?> TryGetUser(string userIdentity, CancellationToken cancellationToken)
-            => long.TryParse(userIdentity, out long userID)
-            ? await this.UserInformationRepository.GetUserInformation(userID, cancellationToken)
-            : await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+        private async Task<UserInformation?> TryGetUser(string userIdentity, bool withTracking, CancellationToken cancellationToken)
+        {
+            if (long.TryParse(userIdentity, out long userID))
+            {
+                if (withTracking)
+                    return await this.UserInformationRepository.GetUserInformation(userID, cancellationToken);
+                else
+                    return await this.UserInformationRepository.GetUserInformationWithoutTracking(userID, cancellationToken);
+            }
+            else
+            {
+                if (withTracking)
+                    return await this.UserInformationRepository.GetUserInformation(userIdentity, cancellationToken);
+                else
+                    return await this.UserInformationRepository.GetUserInformationWithoutTracking(userIdentity, cancellationToken);
+            }
+        }
 
         private IInformationSet GetInformationSetIfUserNotFound(string userIdentity)
         {
