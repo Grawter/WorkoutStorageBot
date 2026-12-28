@@ -35,6 +35,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Элементы решен
 		.gitignore = .gitignore
 		global.json = global.json
 		LICENSE.txt = LICENSE.txt
+		README.en.md = README.en.md
 		README.md = README.md
 	EndProjectSection
 EndProject
