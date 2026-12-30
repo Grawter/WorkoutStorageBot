@@ -1,6 +1,6 @@
 ﻿using System.Security.Cryptography;
 
-namespace WorkoutStorageBot.BusinessLogic.Helpers.Crypto
+namespace WorkoutStorageBot.Core.Helpers.Crypto
 {
     internal class CryptographyHelper
     {

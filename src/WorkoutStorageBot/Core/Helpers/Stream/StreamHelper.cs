@@ -1,6 +1,6 @@
 ﻿using Microsoft.IO;
 
-namespace WorkoutStorageBot.BusinessLogic.Helpers.Stream
+namespace WorkoutStorageBot.Core.Helpers.Stream
 {
     internal static class StreamHelper
     {

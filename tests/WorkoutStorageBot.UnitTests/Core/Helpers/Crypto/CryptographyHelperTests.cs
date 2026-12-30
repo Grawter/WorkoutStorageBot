@@ -1,7 +1,7 @@
 ﻿using FluentAssertions;
-using WorkoutStorageBot.BusinessLogic.Helpers.Crypto;
+using WorkoutStorageBot.Core.Helpers.Crypto;
 
-namespace WorkoutStorageBot.UnitTests.BusinessLogic.Helpers.Crypto
+namespace WorkoutStorageBot.UnitTests.Core.Helpers.Crypto
 {
     public class CryptographyHelperTests
     {

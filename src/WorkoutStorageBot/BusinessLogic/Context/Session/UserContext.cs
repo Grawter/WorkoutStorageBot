@@ -1,5 +1,5 @@
 ﻿using WorkoutStorageBot.BusinessLogic.Enums;
-using WorkoutStorageBot.BusinessLogic.Helpers.Crypto;
+using WorkoutStorageBot.Core.Helpers.Crypto;
 using WorkoutStorageBot.Model.DTO.BusinessLogic;
 using WorkoutStorageBot.Model.DTO.Context;
 
